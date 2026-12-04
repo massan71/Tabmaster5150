@@ -34,8 +34,14 @@ rm -rf dist && mkdir -p dist
 # Universal binary, ad-hoc signed (no Apple Developer ID): the cask re-signs it
 # locally and removes the quarantine flag.
 macos/build.sh
-codesign --verify --deep --strict "$APP"
-ditto -c -k --keepParent "$APP" "dist/$ZIP"
+# Verify and zip a copy outside the repo: in a synced folder (iCloud Documents)
+# macOS re-adds Finder info to the bundle, which codesign --verify rejects.
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+ditto --norsrc --noextattr "$APP" "$STAGE/TabMaster5150.app"
+xattr -cr "$STAGE/TabMaster5150.app"
+codesign --verify --deep --strict "$STAGE/TabMaster5150.app"
+ditto -c -k --norsrc --noextattr --keepParent "$STAGE/TabMaster5150.app" "dist/$ZIP"
 SHA=$(shasum -a 256 "dist/$ZIP" | cut -d' ' -f1)
 
 echo "==> Release $TAG"
