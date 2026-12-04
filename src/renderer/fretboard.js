@@ -22,7 +22,7 @@ export function tuningName(pitches) {
 
 /**
  * opts: {tuning:[high..low midi], pcs:[pitch classes to show], root, played:[{string(1=high), fret}],
- *        lefty, frets, labels:'it'|'en'|'both', flats, startFret}
+ *        lefty, frets, labels:'it'|'en'|'both', flats, startFret, hideLabels}
  */
 export function fretboardSVG(opts) {
   const tuning = opts.tuning || TUNINGS.standard.pitches;
@@ -71,7 +71,7 @@ export function fretboardSVG(opts) {
       const fill = isPlayed ? '#e0a336' : isRoot ? '#c8161d' : '#f4f1ea';
       const r = isPlayed ? 7 : 6;
       s += `<circle cx="${x(f)}" cy="${y(si)}" r="${r}" fill="${fill}" stroke="#111" stroke-width="1"${isPlayed ? '' : ' opacity="0.85"'}/>`;
-      s += `<text x="${x(f)}" y="${y(si) + 3}" font-size="${label(p).length > 2 ? 6 : 7}" text-anchor="middle" fill="${isPlayed || isRoot ? '#fff' : '#111'}" font-weight="700">${label(p)}</text>`;
+      if (!opts.hideLabels) s += `<text x="${x(f)}" y="${y(si) + 3}" font-size="${label(p).length > 2 ? 6 : 7}" text-anchor="middle" fill="${isPlayed || isRoot ? '#fff' : '#111'}" font-weight="700">${label(p)}</text>`;
     }
   });
   s += '</svg>';

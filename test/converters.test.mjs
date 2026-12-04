@@ -6,8 +6,8 @@ import * as at from '@coderline/alphatab';
 import * as theory from '../src/renderer/theory.js';
 import { chordSymbolToPitches } from '../src/renderer/chordpro.js';
 const require = createRequire(import.meta.url);
-const { midiToAlphaTex } = require('../src/converters/midi.js');
-const { asciiTabToAlphaTex } = require('../src/converters/asciitab.js');
+const { midiToAlphaTex } = require('../src/shared/midi.js');
+const { asciiTabToAlphaTex } = require('../src/shared/asciitab.js');
 const { analyse } = require('../src/main/detect.js');
 const S = new URL('../samples/', import.meta.url).pathname;
 

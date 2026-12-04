@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>it</string>
+	<key>CFBundleExecutable</key><string>TabMaster5150</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIdentifier</key><string>net.sangalli.tabmaster5150</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>TabMaster5150</string>
+	<key>CFBundleDisplayName</key><string>TabMaster5150</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@BUILD@</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+	<key>NSMicrophoneUsageDescription</key><string>TabMaster5150 usa il microfono solo per l'accordatore.</string>
+	<key>NSHumanReadableCopyright</key><string>Tributo a Eddie Van Halen. Non affiliato con Fender o EVH.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Guitar Pro</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Default</string>
+			<key>CFBundleTypeExtensions</key><array><string>gp3</string><string>gp4</string><string>gp5</string><string>gpx</string><string>gp</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>MusicXML</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>CFBundleTypeExtensions</key><array><string>musicxml</string><string>mxl</string><string>xml</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>MIDI</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>CFBundleTypeExtensions</key><array><string>mid</string><string>midi</string><string>kar</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Tab / ChordPro</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>CFBundleTypeExtensions</key><array><string>cho</string><string>chopro</string><string>chordpro</string><string>crd</string><string>tab</string><string>txt</string><string>capx</string><string>atex</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>PDF e immagini</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>CFBundleTypeExtensions</key><array><string>pdf</string><string>png</string><string>jpg</string><string>jpeg</string></array>
+		</dict>
+	</array>
+</dict>
+</plist>

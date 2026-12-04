@@ -36,8 +36,8 @@ export function suggestCapo(chords) {
   };
 }
 
-/** Chord symbols (English) of a score: one per bar per track when recognisable. */
-export function scoreChords(score) {
+/** One chord symbol (English) or null per bar of the score. */
+export function barChords(score) {
   const out = [];
   const nBars = score.masterBars.length;
   for (let b = 0; b < nBars; b++) {
@@ -49,9 +49,14 @@ export function scoreChords(score) {
       }
     }
     const c = identifyChord(pitches);
-    if (c && !c.single && !c.unknown) out.push(c.symbolEN.replace('♯', '#').replace('♭', 'b').split('/')[0]);
+    out.push(c && !c.single && !c.unknown ? c.symbolEN.replace('♯', '#').replace('♭', 'b').split('/')[0] : null);
   }
   return out;
+}
+
+/** Chord symbols (English) of a score: one per bar when recognisable. */
+export function scoreChords(score) {
+  return barChords(score).filter(Boolean);
 }
 
 /**

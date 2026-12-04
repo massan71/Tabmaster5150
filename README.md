@@ -1,6 +1,6 @@
 # TabMaster5150
 
-Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
+Lettore di tablature e spartiti per chitarra: app nativa per macOS 14 Sonoma o successivo (Apple Silicon e Intel).
 
 > **Tributo.** TabMaster5150 è un omaggio a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari. L'icona è un disegno originale a strisce, non una riproduzione di grafiche registrate.
 
@@ -20,6 +20,7 @@ Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
 ## Funzioni
 
 - Riproduzione con suoni di chitarra, velocità 25–150%, metronomo, conteggio iniziale, loop della selezione.
+- **Mixer** (🎛, ⌥⌘M): per ogni strumento muto (M), solo (S) e volume, per esempio per suonare sopra al brano togliendo la chitarra.
 - Scelta traccia, vista spartito/tab, impaginazione a pagina o orizzontale, zoom, stampa.
 - **Spiega** (⌘E): clicca una nota o trascina sulle battute. Mostra accordo, rivolto, formula, scala compatibile, tonalità del brano e funzione armonica (I, IV, V…) in **notazione italiana e inglese** (Do = C). Funziona offline.
 - **Chiedi all'AI**: spiegazione più ricca con Claude (`claude-opus-5-5`, con ricerca web). Serve una chiave API Claude da inserire in Impostazioni (⌘,), salvata cifrata nel Portachiavi.
@@ -31,32 +32,51 @@ Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
 - **Accordatore** (⌘T): usa il microfono del Mac, con La di riferimento regolabile e corde dell'accordatura scelta.
 - **Cerca online** (⇧⌘F): Songsterr, Ultimate Guitar, MuseScore, IMSLP e ricerche web per Guitar Pro, PDF, MIDI e accordi. I file scaricati finiscono in `Download/TabMaster5150` e si aprono da soli. "Trova con AI" propone link con la ricerca web.
 
+- **Esercizi** (🎯):
+  - **Allenatore di velocità**: loop della selezione che parte lento e accelera di qualche percento ogni N giri fino all'obiettivo.
+  - **Base di accompagnamento** (⌘B): batteria, basso e tastiera generati dagli accordi del brano (rock, ballata, shuffle), da rallentare e mettere in loop.
+  - **Orecchio**: riconosci intervalli e tipi di accordo, tre livelli.
+  - **Quiz sul manico**: indovina la nota sul punto evidenziato (rispetta accordatura e mancino).
+  - **Diario di pratica** (⌘D): tempo di studio per giorno e per brano e velocità massima raggiunta, registrati da soli.
+- **Esporta** Guitar Pro (⇧⌘E) dopo trasposizione o cambio accordatura, e PDF dalla finestra di stampa (⌘P).
+- **Brani simili** (nel pannello Spiega): l'AI stima genere e stile del brano aperto e propone 8 brani da studiare con link alle tab.
+
 ## Installazione con Homebrew
 
 ```bash
 brew install --cask massan71/tap/tabmaster5150
 ```
 
-Aggiorna con `brew upgrade --cask tabmaster5150`, rimuovi con `brew uninstall --cask tabmaster5150` (`--zap` toglie anche libreria e impostazioni). L'app non ha un Developer ID Apple: dopo l'installazione il cask la firma localmente (ad-hoc) sul tuo Mac e toglie la quarantena.
+Aggiorna con `brew upgrade --cask tabmaster5150`, rimuovi con `brew uninstall --cask tabmaster5150` (`--zap` toglie anche libreria, diario e impostazioni). L'app non ha un Developer ID Apple: dopo l'installazione il cask la firma localmente (ad-hoc) sul tuo Mac e toglie la quarantena.
 
 ## Pubblicare una nuova versione
 
 1. Aumenta `version` in `package.json` e fai commit.
 2. Sul Mac, con `gh` collegato e `homebrew-tap` clonato accanto a questo repository (o in `~/homebrew-tap`): `./scripts/release.sh`
-   Lo script esegue i test, crea l'app, la firma ad-hoc, pubblica la release GitHub e aggiorna `Casks/tabmaster5150.rb` nel tap.
+   Lo script esegue i test, compila l'app Swift universale (`macos/build.sh`), la firma ad-hoc, pubblica la release GitHub e aggiorna `Casks/tabmaster5150.rb` nel tap.
 
 ## Sviluppo
 
+App nativa (Swift, AppKit + WKWebView con alphaTab), serve Xcode o i Command Line Tools:
+
+```bash
+macos/build.sh                # crea macos/build/TabMaster5150.app (universale, firmata ad-hoc)
+macos/build.sh --arm64-only   # più veloce, solo Apple Silicon
+open macos/build/TabMaster5150.app
+```
+
+L'interfaccia (spartito, teoria, esercizi) è in `src/renderer` ed è condivisa con la versione Electron, che resta utile per sviluppare e provare da Linux:
+
 ```bash
 npm install
-npm start           # avvia l'app
+npm start           # avvia la versione Electron
 npm test            # test di convertitori, teoria, trasposizione, accordatore
 npm run dist:mac    # crea dist/mac-arm64/TabMaster5150.app
 node scripts/make-samples.mjs   # rigenera i file di esempio in samples/
 ```
 
-Stack: Electron 45, alphaTab 1.9 (rendering e sintetizzatore), @tonejs/midi, @anthropic-ai/sdk.
-Struttura: `src/main` (processo principale, riconoscimento formati, AI), `src/converters` (MIDI e ASCII → alphaTex), `src/renderer` (interfaccia, teoria musicale, ChordPro, finestra di ricerca).
+Stack: Swift 5 / AppKit + WKWebView (app nativa), Electron 45 (versione di sviluppo), alphaTab 1.9 (rendering e sintetizzatore), @tonejs/midi, @anthropic-ai/sdk.
+Struttura: `macos/Sources` (app Swift: finestre, menu, libreria, Portachiavi, AI, ricerca, accordatore), `src/main` (Electron), `src/shared` (riconoscimento formati, MIDI e ASCII → alphaTex), `src/renderer` (interfaccia, teoria musicale, ChordPro, finestra di ricerca).
 
 ## Licenze di terze parti
 

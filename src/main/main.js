@@ -191,7 +191,8 @@ function buildMenu() {
       { label: 'Cerca spartiti online…', accelerator: 'CmdOrCtrl+Shift+F', click: () => openSearchWindow() },
       { label: 'Apri cartella download di TabMaster5150', click: () => { fs.mkdirSync(SEARCH_DIR(), { recursive: true }); shell.openPath(SEARCH_DIR()); } },
       { type: 'separator' },
-      { label: 'Stampa…', accelerator: 'CmdOrCtrl+P', click: () => mainWindow && mainWindow.webContents.send('menu', 'print') },
+      { label: 'Esporta Guitar Pro…', accelerator: 'CmdOrCtrl+Shift+E', click: () => mainWindow && mainWindow.webContents.send('menu', 'export-gp') },
+      { label: 'Esporta PDF / Stampa…', accelerator: 'CmdOrCtrl+P', click: () => mainWindow && mainWindow.webContents.send('menu', 'print') },
       { role: 'close', label: 'Chiudi finestra' },
     ] },
     { role: 'editMenu', label: 'Modifica' },
@@ -200,13 +201,21 @@ function buildMenu() {
       { label: 'Stop', accelerator: 'CmdOrCtrl+.', click: () => mainWindow && mainWindow.webContents.send('menu', 'stop') },
       { label: 'Metronomo', click: () => mainWindow && mainWindow.webContents.send('menu', 'metronome') },
       { label: 'Ripeti (loop)', click: () => mainWindow && mainWindow.webContents.send('menu', 'loop') },
+      { label: 'Allenatore di velocità…', click: () => mainWindow && mainWindow.webContents.send('menu', 'speedtrainer') },
+      { label: 'Mixer tracce (muto / solo / volume)', accelerator: 'CmdOrCtrl+Alt+M', click: () => mainWindow && mainWindow.webContents.send('menu', 'mixer') },
+      { label: 'Base di accompagnamento', accelerator: 'CmdOrCtrl+B', click: () => mainWindow && mainWindow.webContents.send('menu', 'backing') },
+    ] },
+    { label: 'Strumenti', submenu: [
+      { label: 'Accordatore', accelerator: 'CmdOrCtrl+T', click: () => mainWindow && mainWindow.webContents.send('menu', 'tuner') },
+      { label: 'Allenamento orecchio…', click: () => mainWindow && mainWindow.webContents.send('menu', 'eartraining') },
+      { label: 'Quiz sul manico…', click: () => mainWindow && mainWindow.webContents.send('menu', 'fretquiz') },
+      { label: 'Diario di pratica', accelerator: 'CmdOrCtrl+D', click: () => mainWindow && mainWindow.webContents.send('menu', 'diary') },
     ] },
     { label: 'Vista', submenu: [
       { label: 'Ingrandisci spartito', accelerator: 'CmdOrCtrl+=', click: () => mainWindow && mainWindow.webContents.send('menu', 'zoomin') },
       { label: 'Riduci spartito', accelerator: 'CmdOrCtrl+-', click: () => mainWindow && mainWindow.webContents.send('menu', 'zoomout') },
       { label: 'Libreria', accelerator: 'CmdOrCtrl+L', click: () => mainWindow && mainWindow.webContents.send('menu', 'library') },
       { label: 'Modalità palco', accelerator: 'CmdOrCtrl+Shift+P', click: () => mainWindow && mainWindow.webContents.send('menu', 'stage') },
-      { label: 'Accordatore', accelerator: 'CmdOrCtrl+T', click: () => mainWindow && mainWindow.webContents.send('menu', 'tuner') },
       { label: 'Pannello Spiega', accelerator: 'CmdOrCtrl+E', click: () => mainWindow && mainWindow.webContents.send('menu', 'explain') },
       { type: 'separator' },
       { role: 'togglefullscreen', label: 'Schermo intero' },
@@ -234,6 +243,27 @@ ipcMain.handle('ai-find', async (_e, query) => {
   const key = settings.getApiKey();
   if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni (finestra principale) per la ricerca con AI.' };
   try { return { text: await ai.findScores(key, query) }; } catch (err) { return { error: ai.friendlyError(err) }; }
+});
+ipcMain.handle('ai-similar', async (_e, context) => {
+  const key = settings.getApiKey();
+  if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni per usare l\'AI.' };
+  try { return { text: await ai.similarSongs(key, context) }; } catch (err) { return { error: ai.friendlyError(err) }; }
+});
+const PRACTICE = () => path.join(app.getPath('userData'), 'practice.json');
+function practiceLog() { try { return JSON.parse(fs.readFileSync(PRACTICE(), 'utf8')); } catch { return []; } }
+ipcMain.handle('practice-log', () => practiceLog());
+ipcMain.handle('save-practice', (_e, entry) => {
+  const all = practiceLog();
+  const i = entry && entry.id ? all.findIndex((x) => x.id === entry.id) : -1;
+  if (i >= 0) all[i] = entry; else all.push(entry);
+  fs.writeFileSync(PRACTICE(), JSON.stringify(all, null, 1));
+});
+ipcMain.handle('save-file', async (_e, name, b64, kind) => {
+  const ext = path.extname(name).slice(1);
+  const r = await dialog.showSaveDialog(mainWindow, { defaultPath: name, filters: [{ name: kind || ext, extensions: [ext] }] });
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, Buffer.from(b64, 'base64'));
+  return r.filePath;
 });
 ipcMain.handle('lib-get', () => library.snapshot());
 ipcMain.handle('lib-add-folder', async () => {

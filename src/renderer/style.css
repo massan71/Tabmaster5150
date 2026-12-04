@@ -134,3 +134,34 @@ body.stage #chordpro-view { font-size: 24px; } body.stage #text-view { font-size
 .tuner-strings span { border: 1px solid var(--border); border-radius: 12px; padding: 2px 9px; } .tuner-strings span.on { background: var(--accent); color: #1d1f24; }
 #tn-a4 { width: 64px; }
 #setlist-dialog select, #setlist-dialog input { width: 100%; margin: 4px 0; }
+
+/* practice tools */
+#tool-dialog { width: 560px; max-height: 85vh; position: relative; }
+.dialog-close { position: absolute; top: 10px; right: 10px; }
+.tool-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+.tool-row input[type=number] { width: 58px; }
+#tool-dialog .tool-row input { width: auto; }
+.answer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 10px 0; }
+.feedback { min-height: 1.4em; font-weight: 600; }
+.practice-menu { display: grid; gap: 8px; }
+.practice-menu button { text-align: left; padding: 10px 12px; font-size: 15px; }
+.practice-menu button span { display: block; font-size: 12px; color: var(--muted, #999); margin-top: 2px; }
+.diary-bars > div { display: grid; grid-template-columns: 110px 1fr 80px; gap: 8px; align-items: center; font-size: 12px; margin: 2px 0; }
+.diary-bars .bar { height: 10px; background: #c8161d; border-radius: 3px; }
+.diary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.diary-table th, .diary-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+#trainer-status { font-size: 12px; }
+#tool-dialog .fretboard { width: 100%; }
+body.native .drag-spacer { display: none; }
+
+/* mixer */
+#mixer { background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; max-height: 40vh; overflow: auto; }
+#mixer.hidden { display: none; }
+.mixer-head { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; }
+.mixer-head button { margin-left: auto; }
+.mixer-row { display: grid; grid-template-columns: 1fr auto auto 110px; gap: 6px; align-items: center; font-size: 13px; }
+.mixer-row.silent .mx-name { opacity: .45; text-decoration: line-through; }
+.mx-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mixer-row button.on[data-mx="mute"] { background: #c8161d; color: #fff; }
+.mixer-row button.on[data-mx="solo"] { background: var(--accent); color: #111; }
+body.stage #mixer { display: none; }

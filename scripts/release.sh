@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds TabMaster5150 for macOS (Apple Silicon), publishes a GitHub release and
+# Builds the native TabMaster5150 app for macOS (Swift, universal: Apple Silicon + Intel), publishes a GitHub release and
 # updates the Homebrew cask in massan71/homebrew-tap.
 #
 # Usage (on the Mac, from the repository root):  ./scripts/release.sh
-# Needs: node/npm, gh (logged in), git. The tap is looked for in ../homebrew-tap,
+# Needs: Xcode command line tools (swiftc), node/npm, gh (logged in), git. The tap is looked for in ../homebrew-tap,
 # then ~/homebrew-tap (override with TAP_DIR=/path).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./package.json').version")
 TAG="v$VERSION"
-ZIP="TabMaster5150-$VERSION-arm64.zip"
-APP="dist/mac-arm64/TabMaster5150.app"
+ZIP="TabMaster5150-$VERSION.zip"
+APP="macos/build/TabMaster5150.app"
 REPO="massan71/Tabmaster5150"
 
 TAP_DIR=${TAP_DIR:-}
@@ -30,17 +30,17 @@ npm ci
 npm test
 
 echo "==> Build $VERSION"
-rm -rf dist
-npx electron-builder --mac dir --arm64 --publish never
-# Ad-hoc signature (no Apple Developer ID): the cask removes the quarantine flag.
-codesign --force --deep --sign - "$APP"
+rm -rf dist && mkdir -p dist
+# Universal binary, ad-hoc signed (no Apple Developer ID): the cask re-signs it
+# locally and removes the quarantine flag.
+macos/build.sh
 codesign --verify --deep --strict "$APP"
 ditto -c -k --keepParent "$APP" "dist/$ZIP"
 SHA=$(shasum -a 256 "dist/$ZIP" | cut -d' ' -f1)
 
 echo "==> Release $TAG"
 git tag -a "$TAG" -m "TabMaster5150 $VERSION" 2>/dev/null || true
-git push origin main "$TAG"
+git push origin HEAD "$TAG"
 gh release create "$TAG" "dist/$ZIP" --repo "$REPO" --title "TabMaster5150 $VERSION" --notes "Installazione: \`brew install --cask massan71/tap/tabmaster5150\`
 
 TabMaster5150 è un tributo a Eddie Van Halen e non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen."
@@ -56,13 +56,13 @@ sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$SHA/" packaging/tabmaster5150.rb.
 
 ## TabMaster5150
 
-[TabMaster5150](https://github.com/massan71/Tabmaster5150) reads guitar tabs and sheet music: Guitar Pro 3-8, MusicXML, MIDI, ASCII tabs, ChordPro and PDF, with playback, a theory panel in Italian and English notation, tuner, setlists and stage mode (Apple silicon, macOS 12 or later). A tribute to Eddie Van Halen, not affiliated with Fender or EVH.
+[TabMaster5150](https://github.com/massan71/Tabmaster5150) reads guitar tabs and sheet music: Guitar Pro 3-8, MusicXML, MIDI, ASCII tabs, ChordPro and PDF, with playback, track mixer, a theory panel in Italian and English notation, tuner, practice tools, setlists and stage mode. Native macOS app (Apple silicon and Intel, macOS 14 Sonoma or later). A tribute to Eddie Van Halen, not affiliated with Fender or EVH.
 
 ```bash
 brew install --cask massan71/tap/tabmaster5150
 ```
 
-Update with `brew upgrade --cask tabmaster5150`, remove with `brew uninstall --cask tabmaster5150` (`--zap` also removes the library and settings; the key that encrypts a saved Claude API key stays in the Keychain under "TabMaster5150 Safe Storage").
+Update with `brew upgrade --cask tabmaster5150`, remove with `brew uninstall --cask tabmaster5150` (`--zap` also removes the library, practice diary and settings; a saved Claude API key stays in the login Keychain under "TabMaster5150").
 
 TabMaster5150 has no Apple Developer ID and is not notarized; the cask signs it locally (ad-hoc) after installing and removes the quarantine flag.
 

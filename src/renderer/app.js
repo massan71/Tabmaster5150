@@ -2,7 +2,8 @@ import * as alphaTab from '/vendor/alphatab/alphaTab.mjs';
 import * as theory from './theory.js';
 import { renderChordPro, chordSymbolToPitches } from './chordpro.js';
 import { fretboardSVG, TUNINGS } from './fretboard.js';
-import { transposeSymbol, suggestCapo, scoreChords, retabStaff } from './tools.js';
+import { transposeSymbol, suggestCapo, scoreChords, barChords, retabStaff } from './tools.js';
+import { backingTrackTex, earTraining, fretQuiz, diaryHTML } from './practice.js';
 import { Tuner } from './tuner.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +21,10 @@ let lefty = localStorage.getItem('lefty') === '1';
 let lastBeat = null, abStart = null;
 let setlistCtx = null; // {name, index}
 let libTab = 'all';
+let playing = false;
+let mixer = [];         // per track {mute, solo, volume}
+let diary = null;       // current practice session
+let trainer = null;     // speed trainer state
 
 // ------------------------------------------------------------ helpers
 function showView(id) {
@@ -54,19 +59,21 @@ function fmtTime(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${M
 function ensureApi() {
   if (api) return api;
   api = new alphaTab.AlphaTabApi($('at'), {
-    core: { fontDirectory: '/vendor/alphatab/font/', engine: 'svg' },
+    core: { fontDirectory: '/vendor/alphatab/font/', engine: 'svg', useWorkers: !window.TM_NATIVE },
     display: { layoutMode: alphaTab.LayoutMode.Page, staveProfile: alphaTab.StaveProfile.Default, scale: 1 },
     player: {
       playerMode: alphaTab.PlayerMode.EnabledAutomatic,
       soundFont: '/vendor/alphatab/soundfont/sonivox.sf2',
       scrollElement: $('at-viewport'),
       enableUserInteraction: true,
+      ...(window.TM_NATIVE ? { outputMode: alphaTab.PlayerOutputMode.WebAudioScriptProcessor } : {}),
     },
   });
   api.scoreLoaded.on((s) => {
     const same = s === score;
     score = s;
     if (!same) fillTracks(s);
+    if (!same && diary) diary.title = [s.title, s.artist].filter(Boolean).join(' – ') || diary.title;
     if (!same && current && current.path) tm.libMeta(current.path, { title: s.title, artist: s.artist });
     songKey = analyseSong(s);
     renderExplain();
@@ -80,9 +87,10 @@ function ensureApi() {
       <p class="muted">Il file potrebbe essere danneggiato o in una versione non supportata.</p>`);
   });
   api.soundFontLoad.on((e) => setLoading(true, `Carico i suoni… ${Math.round((e.loaded / e.total) * 100)}%`));
+  api.midiLoaded.on(() => applyMixer());
   api.playerReady.on(() => { $('btn-play').disabled = false; setLoading(false); });
-  api.playerStateChanged.on((e) => { $('btn-play').textContent = e.state === 1 ? '⏸' : '▶'; });
-  api.playerPositionChanged.on((e) => { $('time').textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`; });
+  api.playerStateChanged.on((e) => { $('btn-play').textContent = e.state === 1 ? '⏸' : '▶'; playing = e.state === 1; });
+  api.playerPositionChanged.on((e) => { $('time').textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`; trainerTick(e); });
   api.beatMouseDown.on((beat) => { lastBeat = beat; selectRange(beat, beat); });
   api.playbackRangeHighlightChanged.on((e) => { if (e.startBeat && e.endBeat) selectRange(e.startBeat, e.endBeat); });
   return api;
@@ -94,12 +102,17 @@ function fillTracks(s) {
   s.tracks.forEach((t, i) => sel.add(new Option(`${i + 1}. ${t.name || 'Traccia'}`, String(i))));
   if (s.tracks.length > 1) sel.add(new Option('Tutte le tracce', 'all'));
   sel.value = '0';
+  mixer = s.tracks.map(() => ({ mute: false, solo: false, volume: 1 }));
+  renderMixer();
 }
 
 // ------------------------------------------------------------ open files
 tm.onFile((p) => handleFile(p));
 
 function handleFile(p) {
+  diaryStart(p);
+  stopTrainer();
+  if (!['score', 'tex'].includes(p.kind)) { $('mixer').classList.add('hidden'); $('btn-mixer').classList.remove('on'); }
   current = p;
   score = null; songKey = null; selection = null;
   notice(null);
@@ -295,6 +308,7 @@ function renderExplain() {
       Relativa: ${fmt(k.relativeIT, k.relativeEN)}${alt ? ` · alternativa possibile: ${alt}` : ''}<br>
       ${scale ? `Scala: ${fmtList(scale.notesIT, scale.notesEN)}` : ''}
       ${capoHTML()}
+      <div class="tool-row"><button data-act="similar">🎸 Brani simili (AI)</button><button data-act="backing">🎹 Base</button></div>
       <span class="hint">Stima statistica basata sulle note (profili Krumhansl): verificala a orecchio.</span></div>`;
   } else {
     $('explain-song').innerHTML = current ? '' : '<p class="hint">Apri un file per iniziare.</p>';
@@ -467,6 +481,14 @@ tm.onMenu((cmd) => {
     case 'library': toggleLibrary(); break;
     case 'stage': toggleStage(); break;
     case 'tuner': openTuner(); break;
+    case 'speedtrainer': openSpeedTrainer(); break;
+    case 'backing': openBacking(); break;
+    case 'eartraining': openTool((el) => earTraining(el, { notation: () => notation })); break;
+    case 'fretquiz': openTool((el) => fretQuiz(el, { notation: () => notation, lefty: () => lefty, tuning: currentTuning })); break;
+    case 'diary': openDiary(); break;
+    case 'export-gp': exportGP(); break;
+    case 'practice': openPracticeMenu(); break;
+    case 'mixer': if (score) $('btn-mixer').click(); break;
   }
 });
 document.addEventListener('keydown', (e) => {
@@ -479,10 +501,10 @@ document.addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------ drag & drop
 let dragDepth = 0;
-window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('drop-overlay').classList.remove('hidden'); });
-window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop-overlay').classList.add('hidden'); } });
-window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => {
+if (!window.TM_NATIVE) window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('drop-overlay').classList.remove('hidden'); });
+if (!window.TM_NATIVE) window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop-overlay').classList.add('hidden'); } });
+if (!window.TM_NATIVE) window.addEventListener('dragover', (e) => e.preventDefault());
+if (!window.TM_NATIVE) window.addEventListener('drop', (e) => {
   e.preventDefault();
   dragDepth = 0;
   $('drop-overlay').classList.add('hidden');
@@ -795,8 +817,278 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 // ------------------------------------------------------------ tuner
 let tuner = null;
 async function openTuner() {
+  if (tm.nativeTuner) return tm.nativeTuner({ tuning: currentTuning(), notation });
   await tm.micAccess();
   tuner = new Tuner($('tuner'), { getTuning: currentTuning, notation: () => notation });
   tuner.start();
 }
 $('btn-tuner').onclick = openTuner;
+
+
+// ------------------------------------------------------------ tool dialog
+function openTool(render) {
+  const d = $('tool-dialog');
+  const body = $('tool-body');
+  body.innerHTML = '';
+  render(body);
+  if (!d.open) d.showModal();
+}
+$('tool-close').onclick = () => $('tool-dialog').close();
+$('tool-dialog').addEventListener('close', () => { $('tool-body').innerHTML = ''; });
+
+function openPracticeMenu() {
+  openTool((el) => {
+    el.innerHTML = `<h2>🎯 Esercizi</h2>
+      <div class="practice-menu">
+        <button data-cmd="speedtrainer">⏫ Allenatore di velocità<span>alza il tempo a ogni ripetizione del loop</span></button>
+        <button data-cmd="backing">🎹 Base di accompagnamento<span>batteria, basso e tastiera dagli accordi del brano</span></button>
+        <button data-cmd="eartraining">👂 Orecchio<span>riconosci intervalli e accordi</span></button>
+        <button data-cmd="fretquiz">🎯 Quiz sul manico<span>impara le note sulla tastiera</span></button>
+        <button data-cmd="diary">📒 Diario di pratica<span>quanto e cosa hai studiato</span></button>
+      </div>`;
+    el.querySelectorAll('[data-cmd]').forEach((b) => (b.onclick = () => runCmd(b.dataset.cmd)));
+  });
+}
+function runCmd(cmd) {
+  ({ speedtrainer: openSpeedTrainer, backing: openBacking, diary: openDiary,
+    eartraining: () => openTool((el) => earTraining(el, { notation: () => notation })),
+    fretquiz: () => openTool((el) => fretQuiz(el, { notation: () => notation, lefty: () => lefty, tuning: currentTuning })),
+  })[cmd]();
+}
+$('btn-practice').onclick = openPracticeMenu;
+$('explain-song').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'similar') similarSongs();
+  if (b.dataset.act === 'backing') openBacking();
+});
+
+// ------------------------------------------------------------ speed trainer
+function setSpeed(pct) {
+  $('speed').value = String(pct);
+  $('speed').oninput();
+}
+function openSpeedTrainer() {
+  if (!score || !api) return notice('Apri uno spartito (Guitar Pro, MusicXML, MIDI, tab…) per usare l\'allenatore di velocità.');
+  const saved = JSON.parse(localStorage.getItem('trainer') || '{"from":60,"to":100,"step":5,"every":2}');
+  openTool((el) => {
+    el.innerHTML = `<h2>⏫ Allenatore di velocità</h2>
+      <p class="hint">Seleziona le battute da studiare (trascina sullo spartito o usa A e B), poi avvia: a ogni giro del loop la velocità sale fino all'obiettivo. Senza selezione ripete tutto il brano.</p>
+      <div class="tool-row">
+        <label>Da <input id="tr-from" type="number" min="25" max="150" step="5" value="${saved.from}">%</label>
+        <label>a <input id="tr-to" type="number" min="25" max="150" step="5" value="${saved.to}">%</label>
+        <label>+<input id="tr-step" type="number" min="1" max="25" value="${saved.step}">%</label>
+        <label>ogni <input id="tr-every" type="number" min="1" max="10" value="${saved.every}"> giri</label>
+      </div>
+      <menu><button id="tr-cancel">Annulla</button><button id="tr-go">▶ Avvia</button></menu>`;
+    el.querySelector('#tr-cancel').onclick = () => $('tool-dialog').close();
+    el.querySelector('#tr-go').onclick = () => {
+      const v = (id) => parseInt(el.querySelector(id).value, 10);
+      const cfg = { from: v('#tr-from'), to: v('#tr-to'), step: Math.max(1, v('#tr-step')), every: Math.max(1, v('#tr-every')) };
+      if (!(cfg.from >= 25 && cfg.to <= 150 && cfg.from < cfg.to)) { el.querySelector('#tr-go').textContent = 'Controlla i valori'; return; }
+      localStorage.setItem('trainer', JSON.stringify(cfg));
+      $('tool-dialog').close();
+      startTrainer(cfg);
+    };
+  });
+}
+function startTrainer(cfg) {
+  trainer = { ...cfg, speed: cfg.from, laps: 0, lastTick: -1 };
+  setSpeed(cfg.from);
+  api.isLooping = true;
+  $('btn-loop').classList.add('on');
+  $('btn-speedtrainer').classList.add('on');
+  trainerStatus();
+  api.stop();
+  api.play();
+}
+function stopTrainer() {
+  if (!trainer) return;
+  trainer = null;
+  $('btn-speedtrainer').classList.remove('on');
+  $('trainer-status').textContent = '';
+}
+function trainerStatus(extra = '') {
+  if (!trainer) return;
+  $('trainer-status').textContent = `⏫ ${trainer.speed}% → ${trainer.to}% · giro ${trainer.laps + 1}${extra}`;
+}
+function trainerTick(e) {
+  if (!trainer || !playing) return;
+  if (trainer.lastTick >= 0 && e.currentTick < trainer.lastTick - 240) {
+    trainer.laps++;
+    if (trainer.laps % trainer.every === 0 && trainer.speed < trainer.to) {
+      trainer.speed = Math.min(trainer.to, trainer.speed + trainer.step);
+      setSpeed(trainer.speed);
+    }
+    trainerStatus(trainer.speed >= trainer.to ? ' · 🎉 obiettivo raggiunto!' : '');
+  }
+  trainer.lastTick = e.currentTick;
+}
+$('btn-speedtrainer').onclick = () => (trainer ? stopTrainer() : openSpeedTrainer());
+
+// ------------------------------------------------------------ practice diary
+function diarySave() {
+  if (diary && diary.seconds >= 30) tm.savePractice({ ...diary });
+}
+function diaryStart(p) {
+  diarySave();
+  diary = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, start: new Date().toISOString(),
+    name: p.name || '', title: (p.name || '').replace(/\.[^.]+$/, ''), path: p.path || '', seconds: 0, maxSpeed: 0 };
+}
+let lastActivity = Date.now();
+for (const ev of ['mousedown', 'keydown', 'wheel']) window.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true });
+setInterval(() => {
+  if (!diary || document.visibilityState !== 'visible') return;
+  if (!playing && Date.now() - lastActivity > 120000) return;
+  diary.seconds += 10;
+  if (playing) diary.maxSpeed = Math.max(diary.maxSpeed, parseInt($('speed').value, 10));
+  if (diary.seconds % 60 === 0) diarySave();
+}, 10000);
+window.addEventListener('pagehide', diarySave);
+async function openDiary() {
+  diarySave();
+  const entries = await tm.practiceLog();
+  openTool((el) => { el.innerHTML = diaryHTML(entries || []); });
+}
+
+// ------------------------------------------------------------ backing track
+function chordProChords() {
+  const fl = songKey ? songKey.keys[0].flats : false;
+  const out = [];
+  for (const m of current.text.matchAll(/\[([^\]\s]+)\]/g)) {
+    if (/^[A-G]/.test(m[1])) out.push(transposeSymbol(m[1], transpose, fl));
+  }
+  return out;
+}
+function openBacking() {
+  let chords = null, tempo = 100, title = current ? current.name.replace(/\.[^.]+$/, '') : '';
+  if (score) {
+    chords = barChords(score);
+    tempo = score.tempo || 100;
+    title = score.title || title;
+  } else if (current && current.kind === 'chordpro') {
+    chords = chordProChords();
+  }
+  if (!chords || !chords.some(Boolean)) return notice('Non trovo accordi in questo brano: apri uno spartito con accordi o un file ChordPro.');
+  const isCP = !score;
+  openTool((el) => {
+    el.innerHTML = `<h2>🎹 Base di accompagnamento</h2>
+      <p>Accordi rilevati: <span class="muted">${esc(chords.filter(Boolean).slice(0, 24).join(' '))}${chords.filter(Boolean).length > 24 ? ' …' : ''}</span></p>
+      <div class="tool-row">
+        <label>Stile <select id="bk-style"><option value="rock">Rock</option><option value="ballad">Ballata</option><option value="shuffle">Shuffle / blues</option></select></label>
+        <label>Tempo <input id="bk-tempo" type="number" min="40" max="240" value="${Math.round(tempo)}"> bpm</label>
+        ${isCP ? '<label>Battute per accordo <select id="bk-bars"><option>1</option><option>2</option></select></label>' : ''}
+      </div>
+      <p class="hint">La base si apre come un nuovo spartito: puoi rallentarla, metterla in loop e suonarci sopra. Gli accordi sono riconosciuti in automatico, battuta per battuta.</p>
+      <menu><button id="bk-cancel">Annulla</button><button id="bk-go">Crea base</button></menu>`;
+    el.querySelector('#bk-style').value = localStorage.getItem('backingStyle') || 'rock';
+    el.querySelector('#bk-cancel').onclick = () => $('tool-dialog').close();
+    el.querySelector('#bk-go').onclick = () => {
+      const style = el.querySelector('#bk-style').value;
+      localStorage.setItem('backingStyle', style);
+      const per = isCP ? parseInt(el.querySelector('#bk-bars').value, 10) : 1;
+      const list = chords.flatMap((c) => Array(per).fill(c));
+      const tex = backingTrackTex({ title: `Base – ${title}`, chords: list, tempo: parseInt(el.querySelector('#bk-tempo').value, 10) || 100, style });
+      $('tool-dialog').close();
+      if (tex) handleFile({ kind: 'tex', name: `Base – ${title}`, tex });
+    };
+  });
+}
+
+// ------------------------------------------------------------ export
+function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function exportGP() {
+  if (!score || !api) return notice('Apri uno spartito per esportarlo in Guitar Pro.');
+  try {
+    const bytes = new alphaTab.exporter.Gp7Exporter().export(score, api.settings);
+    const base = (score.title || (current && current.name) || 'spartito').replace(/\.[^.]+$/, '').replace(/[\/:]/g, '-');
+    const suffix = (transpose ? ` trasp${transpose > 0 ? '+' : ''}${transpose}` : '') + (tuningKey !== 'orig' ? ` ${tuningKey}` : '') + (capo ? ` capo${capo}` : '');
+    const saved = await tm.saveFile(`${base}${suffix}.gp`, toBase64(bytes), 'Guitar Pro 7');
+    if (saved) notice(`Salvato: ${saved}`);
+  } catch (err) {
+    console.error(err);
+    notice(`Esportazione non riuscita: ${err.message || err}`);
+  }
+}
+$('btn-export').onclick = exportGP;
+
+// ------------------------------------------------------------ similar songs
+async function similarSongs() {
+  openExplain();
+  const lines = [];
+  if (score) {
+    if (score.title) lines.push(`Titolo: ${score.title}`);
+    if (score.artist) lines.push(`Artista: ${score.artist}`);
+    if (score.album) lines.push(`Album: ${score.album}`);
+    lines.push(`Tempo: ${score.tempo} bpm`);
+    lines.push(`Tracce: ${score.tracks.map((t) => t.name).filter(Boolean).join(', ')}`);
+    const ch = scoreChords(score);
+    if (ch.length) lines.push(`Accordi: ${[...new Set(ch)].slice(0, 16).join(' ')}`);
+  } else if (current) {
+    lines.push(`File: ${current.name}`);
+    if (current.kind === 'chordpro') {
+      const t = /\{(?:title|t):\s*([^}]+)\}/i.exec(current.text), a = /\{(?:artist|subtitle|st):\s*([^}]+)\}/i.exec(current.text);
+      if (t) lines.push(`Titolo: ${t[1]}`);
+      if (a) lines.push(`Artista: ${a[1]}`);
+      lines.push(`Accordi: ${[...new Set(chordProChords())].slice(0, 16).join(' ')}`);
+    }
+  }
+  if (songKey) lines.push(`Tonalità stimata: ${songKey.keys[0].nameEN}`);
+  $('ai-answer').innerHTML = '<p class="muted">Cerco brani simili…</p>';
+  const res = await tm.aiSimilar(lines.join('\n'));
+  $('ai-answer').innerHTML = res.error ? `<p style="color:#f77">${esc(res.error)}</p>` : markdown(res.text);
+}
+
+
+// ------------------------------------------------------------ mixer (mute / solo / volume per track)
+function applyMixer() {
+  if (!api || !score) return;
+  score.tracks.forEach((t, i) => {
+    const m = mixer[i];
+    if (!m) return;
+    api.changeTrackMute([t], m.mute);
+    api.changeTrackSolo([t], m.solo);
+    api.changeTrackVolume([t], m.volume);
+  });
+}
+function renderMixer() {
+  const el = $('mixer');
+  if (!score) { el.innerHTML = ''; return; }
+  const anySolo = mixer.some((m) => m.solo);
+  el.innerHTML = `<div class="mixer-head"><b>🎛 Mixer</b><span class="hint">M = muto · S = solo (suona solo quella)</span>
+      <button data-mx="reset">Tutti attivi</button></div>` +
+    score.tracks.map((t, i) => {
+      const m = mixer[i];
+      const silent = m.mute || (anySolo && !m.solo);
+      return `<div class="mixer-row${silent ? ' silent' : ''}">
+        <span class="mx-name" title="${esc(t.name || '')}">${i + 1}. ${esc(t.name || 'Traccia')}</span>
+        <button class="toggle${m.mute ? ' on' : ''}" data-mx="mute" data-i="${i}" title="Muto">M</button>
+        <button class="toggle${m.solo ? ' on' : ''}" data-mx="solo" data-i="${i}" title="Solo">S</button>
+        <input type="range" min="0" max="2" step="0.05" value="${m.volume}" data-mx="vol" data-i="${i}" title="Volume">
+      </div>`;
+    }).join('');
+}
+$('mixer').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mx]');
+  if (!b) return;
+  if (b.dataset.mx === 'reset') mixer = mixer.map(() => ({ mute: false, solo: false, volume: 1 }));
+  else { const m = mixer[+b.dataset.i]; m[b.dataset.mx] = !m[b.dataset.mx]; }
+  applyMixer();
+  renderMixer();
+});
+$('mixer').addEventListener('input', (e) => {
+  const r = e.target.closest('input[data-mx="vol"]');
+  if (!r) return;
+  mixer[+r.dataset.i].volume = parseFloat(r.value);
+  if (api && score) api.changeTrackVolume([score.tracks[+r.dataset.i]], mixer[+r.dataset.i].volume);
+});
+$('btn-mixer').onclick = () => {
+  const open = $('mixer').classList.toggle('hidden') === false;
+  $('btn-mixer').classList.toggle('on', open);
+  if (open) renderMixer();
+};
+window.__tm.mixer = () => mixer;

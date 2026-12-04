@@ -17,6 +17,12 @@ Usa la ricerca web. Rispondi in italiano con un elenco di al massimo 8 risultati
 - [Titolo della pagina](URL) — sito, formato (es. Guitar Pro, PDF, tab testo), gratuito o a pagamento se si capisce.
 Preferisci fonti legali e ufficiali (Songsterr, Ultimate Guitar, MuseScore, IMSLP per musica di pubblico dominio, siti degli editori). Non inventare URL: usa solo quelli trovati.`;
 
+const SYSTEM_SIMILAR = `Sei un insegnante di chitarra. Dal brano aperto (titolo, artista, tonalità, tecniche e accordi che ti vengono passati) deduci genere, stile e livello di difficoltà.
+Usa la ricerca web per confermare genere e stile se il brano è noto.
+Rispondi in italiano: una riga con genere e stile stimati, poi un elenco di 8 brani simili da studiare alla chitarra, ciascuno nel formato:
+- **Titolo** – Artista: perché è simile (stile, tecnica, difficoltà) · [tab su Songsterr](https://www.songsterr.com/?pattern=Titolo%20Artista)
+Per il link usa sempre l'URL di ricerca di Songsterr con titolo e artista codificati, non inventare altri URL.`;
+
 function textOf(content) {
   return content.filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
@@ -54,6 +60,10 @@ async function findScores(apiKey, query) {
   return ask(apiKey, SYSTEM_FIND, `Trova spartiti o tablature per: ${query}`);
 }
 
+async function similarSongs(apiKey, context) {
+  return ask(apiKey, SYSTEM_SIMILAR, `Brano aperto:\n${context}\n\nSuggeriscimi brani simili.`);
+}
+
 function friendlyError(err) {
   if (err instanceof Anthropic.AuthenticationError) return 'Chiave API non valida. Controllala in Impostazioni.';
   if (err instanceof Anthropic.RateLimitError) return 'Troppe richieste: riprova tra poco.';
@@ -62,4 +72,4 @@ function friendlyError(err) {
   return String(err && err.message ? err.message : err);
 }
 
-module.exports = { explain, findScores, friendlyError };
+module.exports = { explain, findScores, similarSongs, friendlyError };
