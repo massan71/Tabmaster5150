@@ -57,6 +57,7 @@ if [[ $SIGN == 1 ]]; then
   echo "==> Firma ad-hoc"
   xattr -cr "$APP"
   codesign --force --deep --sign - "$APP"
+  xattr -cr "$APP"  # synced folders (iCloud) may re-add Finder info
   codesign --verify --deep --strict "$APP"
 fi
 echo "Pronto: $APP"

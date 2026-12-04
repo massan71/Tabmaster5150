@@ -108,8 +108,10 @@ function fillTracks(s) {
 
 // ------------------------------------------------------------ open files
 tm.onFile((p) => handleFile(p));
+let fileOpened = false; // a file opened at launch must not be covered by the welcome screen
 
 function handleFile(p) {
+  fileOpened = true;
   diaryStart(p);
   stopTrainer();
   if (!['score', 'tex'].includes(p.kind)) { $('mixer').classList.add('hidden'); $('btn-mixer').classList.remove('on'); }
@@ -521,7 +523,7 @@ window.__tm = { applyTransform: () => applyTransform(), setCapo: (c) => { $('cap
     $('recent').innerHTML = '<b>Recenti</b>' + recent.map((p) => `<a href="#" data-path="${esc(p)}">${esc(p.split('/').pop())}</a>`).join('');
     $('recent').onclick = (e) => { const a = e.target.closest('a[data-path]'); if (a) { e.preventDefault(); tm.openPath(a.dataset.path); } };
   }
-  showView('welcome');
+  if (!fileOpened) showView('welcome');
   Object.entries(TUNINGS).forEach(([k, t]) => $('tuning-select').add(new Option(t.it, k)));
   if (localStorage.getItem('libraryOpen') === '1') toggleLibrary(true);
 })();
