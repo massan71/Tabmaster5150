@@ -31,6 +31,20 @@ Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
 - **Accordatore** (⌘T): usa il microfono del Mac, con La di riferimento regolabile e corde dell'accordatura scelta.
 - **Cerca online** (⇧⌘F): Songsterr, Ultimate Guitar, MuseScore, IMSLP e ricerche web per Guitar Pro, PDF, MIDI e accordi. I file scaricati finiscono in `Download/TabMaster5150` e si aprono da soli. "Trova con AI" propone link con la ricerca web.
 
+## Installazione con Homebrew
+
+```bash
+brew install --cask massan71/tap/tabmaster5150
+```
+
+Aggiorna con `brew upgrade --cask tabmaster5150`, rimuovi con `brew uninstall --cask tabmaster5150` (`--zap` toglie anche libreria e impostazioni). L'app non ha un Developer ID Apple: dopo l'installazione il cask la firma localmente (ad-hoc) sul tuo Mac e toglie la quarantena.
+
+## Pubblicare una nuova versione
+
+1. Aumenta `version` in `package.json` e fai commit.
+2. Sul Mac, con `gh` collegato e `homebrew-tap` clonato accanto a questo repository (o in `~/homebrew-tap`): `./scripts/release.sh`
+   Lo script esegue i test, crea l'app, la firma ad-hoc, pubblica la release GitHub e aggiorna `Casks/tabmaster5150.rb` nel tap.
+
 ## Sviluppo
 
 ```bash

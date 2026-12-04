@@ -1,0 +1,43 @@
+cask "tabmaster5150" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/massan71/Tabmaster5150/releases/download/v#{version}/TabMaster5150-#{version}-arm64.zip"
+  name "TabMaster5150"
+  desc "Guitar tab and sheet music reader (Guitar Pro, MusicXML, MIDI, ASCII tabs)"
+  homepage "https://github.com/massan71/Tabmaster5150"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on arch: :arm64
+  depends_on macos: ">= :monterey"
+
+  app "TabMaster5150.app"
+
+  # The app has no Apple Developer ID and is not notarized: after installing,
+  # sign it locally (ad-hoc) on this Mac and remove the quarantine flag, so
+  # macOS opens it without the "damaged" or Gatekeeper warnings.
+  postflight_steps do
+    run "/usr/bin/codesign",
+        args:         ["--force", "--deep", "--sign", "-", "{{appdir}}/TabMaster5150.app"],
+        must_succeed: false
+    run "/usr/bin/xattr",
+        args:         ["-dr", "com.apple.quarantine", "{{appdir}}/TabMaster5150.app"],
+        must_succeed: false
+  end
+
+  uninstall quit: "net.sangalli.tabmaster5150"
+
+  # The Claude API key is encrypted with a key kept in the login Keychain
+  # ("TabMaster5150 Safe Storage"), which zap does not remove.
+  zap trash: [
+    "~/Downloads/TabMaster5150",
+    "~/Library/Application Support/TabMaster5150",
+    "~/Library/Caches/net.sangalli.tabmaster5150",
+    "~/Library/Preferences/net.sangalli.tabmaster5150.plist",
+    "~/Library/Saved Application State/net.sangalli.tabmaster5150.savedState",
+  ]
+end
