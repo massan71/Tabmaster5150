@@ -23,6 +23,12 @@ Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
 - Scelta traccia, vista spartito/tab, impaginazione a pagina o orizzontale, zoom, stampa.
 - **Spiega** (⌘E): clicca una nota o trascina sulle battute. Mostra accordo, rivolto, formula, scala compatibile, tonalità del brano e funzione armonica (I, IV, V…) in **notazione italiana e inglese** (Do = C). Funziona offline.
 - **Chiedi all'AI**: spiegazione più ricca con Claude (`claude-opus-5-5`, con ricerca web). Serve una chiave API Claude da inserire in Impostazioni (⌘,), salvata cifrata nel Portachiavi.
+- **Manico**: nel pannello Spiega l'accordo o la scala selezionati compaiono sul manico (arancio = come è suonato, rosso = fondamentale). Opzione **Mancino**.
+- **Trasponi / Capotasto / Accordatura**: trasposizione a semitoni, capotasto 1°–9°, accordature Drop D, Mi♭, Re, Drop C, Drop D♭, Open G, Open D, DADGAD. Le tab vengono riditeggiate mantenendo il suono. Il pannello Spiega suggerisce il capotasto che permette di usare forme aperte.
+- **Loop A-B**: clicca una nota e premi A, poi clicca un'altra nota e premi B.
+- **Libreria** (⌘L): ogni file aperto entra in libreria. Puoi aggiungere intere cartelle, segnare i preferiti (☆) e creare scalette.
+- **Modalità palco** (⇧⌘P): schermo intero e scorrimento automatico a velocità regolabile. Con le scalette, ←/→ passano al brano precedente o successivo. PagGiù/PagSu (anche da pedaliera Bluetooth) scorrono di una schermata, Esc esce.
+- **Accordatore** (⌘T): usa il microfono del Mac, con La di riferimento regolabile e corde dell'accordatura scelta.
 - **Cerca online** (⇧⌘F): Songsterr, Ultimate Guitar, MuseScore, IMSLP e ricerche web per Guitar Pro, PDF, MIDI e accordi. I file scaricati finiscono in `Download/TabMaster5150` e si aprono da soli. "Trova con AI" propone link con la ricerca web.
 
 ## Sviluppo
@@ -30,7 +36,7 @@ Lettore di tablature e spartiti per chitarra, per macOS (Apple Silicon).
 ```bash
 npm install
 npm start           # avvia l'app
-npm test            # test dei convertitori e della teoria
+npm test            # test di convertitori, teoria, trasposizione, accordatore
 npm run dist:mac    # crea dist/mac-arm64/TabMaster5150.app
 node scripts/make-samples.mjs   # rigenera i file di esempio in samples/
 ```

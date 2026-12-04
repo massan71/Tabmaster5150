@@ -5,6 +5,7 @@ const path = require('path');
 const { analyse, ALL_SUPPORTED } = require('./detect');
 const settings = require('./settings');
 const ai = require('./ai');
+const library = require('./library');
 
 const ROOT = path.join(__dirname, '..', '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
@@ -97,6 +98,8 @@ async function openPath(filePath) {
       payload.url = `${ORIGIN}/doc/${id}`;
     }
     settings.addRecent(filePath);
+    library.touch(filePath);
+    payload.favorite = library.snapshot().items.find((i) => i.path === filePath)?.favorite || false;
     app.addRecentDocument(filePath);
     buildMenu();
     mainWindow.webContents.send('file-opened', payload);
@@ -201,6 +204,9 @@ function buildMenu() {
     { label: 'Vista', submenu: [
       { label: 'Ingrandisci spartito', accelerator: 'CmdOrCtrl+=', click: () => mainWindow && mainWindow.webContents.send('menu', 'zoomin') },
       { label: 'Riduci spartito', accelerator: 'CmdOrCtrl+-', click: () => mainWindow && mainWindow.webContents.send('menu', 'zoomout') },
+      { label: 'Libreria', accelerator: 'CmdOrCtrl+L', click: () => mainWindow && mainWindow.webContents.send('menu', 'library') },
+      { label: 'Modalità palco', accelerator: 'CmdOrCtrl+Shift+P', click: () => mainWindow && mainWindow.webContents.send('menu', 'stage') },
+      { label: 'Accordatore', accelerator: 'CmdOrCtrl+T', click: () => mainWindow && mainWindow.webContents.send('menu', 'tuner') },
       { label: 'Pannello Spiega', accelerator: 'CmdOrCtrl+E', click: () => mainWindow && mainWindow.webContents.send('menu', 'explain') },
       { type: 'separator' },
       { role: 'togglefullscreen', label: 'Schermo intero' },
@@ -229,6 +235,27 @@ ipcMain.handle('ai-find', async (_e, query) => {
   if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni (finestra principale) per la ricerca con AI.' };
   try { return { text: await ai.findScores(key, query) }; } catch (err) { return { error: ai.friendlyError(err) }; }
 });
+ipcMain.handle('lib-get', () => library.snapshot());
+ipcMain.handle('lib-add-folder', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, { title: 'Aggiungi cartella alla libreria', properties: ['openDirectory'] });
+  if (res.canceled || !res.filePaths[0]) return 0;
+  return library.scanFolder(res.filePaths[0], ALL_SUPPORTED);
+});
+ipcMain.handle('lib-meta', (_e, p, meta) => library.add(p, meta));
+ipcMain.handle('lib-fav', (_e, p) => library.toggleFavorite(p));
+ipcMain.handle('lib-remove', (_e, p) => library.remove(p));
+ipcMain.handle('setlist-create', (_e, name) => library.createSetlist(name));
+ipcMain.handle('setlist-delete', (_e, name) => library.deleteSetlist(name));
+ipcMain.handle('setlist-add', (_e, name, p) => library.addToSetlist(name, p));
+ipcMain.handle('setlist-remove', (_e, name, p) => library.removeFromSetlist(name, p));
+ipcMain.handle('setlist-move', (_e, name, p, dir) => library.moveInSetlist(name, p, dir));
+ipcMain.handle('fullscreen', (_e, on) => mainWindow && mainWindow.setFullScreen(Boolean(on)));
+ipcMain.handle('mic-access', async () => {
+  if (process.platform !== 'darwin') return true;
+  const { systemPreferences } = require('electron');
+  if (systemPreferences.getMediaAccessStatus('microphone') === 'granted') return true;
+  return systemPreferences.askForMediaAccess('microphone');
+});
 ipcMain.handle('print', () => mainWindow && mainWindow.webContents.print({ printBackground: false }));
 
 // ------------------------------------------------------------------ app lifecycle
@@ -244,6 +271,9 @@ app.whenReady().then(() => {
   });
   if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(path.join(ROOT, 'build', 'icon.png'));
   registerProtocol();
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
+    cb(permission === 'media' && (!details.mediaTypes || details.mediaTypes.every((t) => t === 'audio')) || permission === 'fullscreen');
+  });
   setupDownloads();
   buildMenu();
   createWindow();

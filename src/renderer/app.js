@@ -1,6 +1,9 @@
 import * as alphaTab from '/vendor/alphatab/alphaTab.mjs';
 import * as theory from './theory.js';
 import { renderChordPro, chordSymbolToPitches } from './chordpro.js';
+import { fretboardSVG, TUNINGS } from './fretboard.js';
+import { transposeSymbol, suggestCapo, scoreChords, retabStaff } from './tools.js';
+import { Tuner } from './tuner.js';
 
 const $ = (id) => document.getElementById(id);
 const tm = window.tabmaster;
@@ -12,11 +15,19 @@ let score = null;
 let songKey = null;      // best detected key of the song
 let selection = null;    // {notes:[...], beats:[...], label}
 let notation = localStorage.getItem('notation') || 'both';
+let transpose = 0, capo = 0, tuningKey = 'orig';
+let lefty = localStorage.getItem('lefty') === '1';
+let lastBeat = null, abStart = null;
+let setlistCtx = null; // {name, index}
+let libTab = 'all';
 
 // ------------------------------------------------------------ helpers
 function showView(id) {
   for (const v of document.querySelectorAll('.view')) v.classList.toggle('hidden', v.id !== id);
-  document.querySelectorAll('.score-only').forEach((g) => g.classList.toggle('hidden', id !== 'score-view'));
+  const isScore = id === 'score-view', isCP = id === 'chordpro-view';
+  $('controls').classList.toggle('hidden', !isScore && !isCP && !(id === 'text-view' && current && current.kind === 'tex'));
+  $('play-group').classList.toggle('hidden', !isScore && id !== 'text-view');
+  $('view-group').classList.toggle('hidden', !isScore && id !== 'text-view');
 }
 function setLoading(on, text = 'Caricamento…') { $('loading').textContent = text; $('loading').classList.toggle('hidden', !on); }
 function notice(text) {
@@ -53,8 +64,10 @@ function ensureApi() {
     },
   });
   api.scoreLoaded.on((s) => {
+    const same = s === score;
     score = s;
-    fillTracks(s);
+    if (!same) fillTracks(s);
+    if (!same && current && current.path) tm.libMeta(current.path, { title: s.title, artist: s.artist });
     songKey = analyseSong(s);
     renderExplain();
   });
@@ -70,7 +83,7 @@ function ensureApi() {
   api.playerReady.on(() => { $('btn-play').disabled = false; setLoading(false); });
   api.playerStateChanged.on((e) => { $('btn-play').textContent = e.state === 1 ? '⏸' : '▶'; });
   api.playerPositionChanged.on((e) => { $('time').textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`; });
-  api.beatMouseDown.on((beat) => selectRange(beat, beat));
+  api.beatMouseDown.on((beat) => { lastBeat = beat; selectRange(beat, beat); });
   api.playbackRangeHighlightChanged.on((e) => { if (e.startBeat && e.endBeat) selectRange(e.startBeat, e.endBeat); });
   return api;
 }
@@ -95,6 +108,13 @@ function handleFile(p) {
   $('btn-text').classList.remove('on');
   $('btn-play').disabled = true;
   if (api) api.stop();
+  transpose = 0; capo = 0; tuningKey = 'orig'; abStart = null;
+  $('tr-val').textContent = '0'; $('capo-select').value = '0'; $('tuning-select').value = 'orig';
+  $('btn-fav').classList.toggle('hidden', !p.path); $('btn-setlist-add').classList.toggle('hidden', !p.path);
+  setFav(Boolean(p.favorite));
+  $('transform-group').classList.toggle('hidden', !['score', 'tex', 'chordpro'].includes(p.kind));
+  $('st-title').textContent = p.name || '';
+  renderLibrary();
   renderExplain();
   switch (p.kind) {
     case 'score':
@@ -138,22 +158,26 @@ function handleFile(p) {
 }
 
 function renderChordProView() {
+  songKey = analyseChordSheet(current.text);
+  const flats = songKey ? songKey.keys[0].flats : false;
   const label = (sym) => {
     if (!sym) return '';
-    const it = sym.replace(/([A-G])([#b]?)/g, (_, l, a) => theory.toItalian(l + a)).replace('maj7', '7+');
-    return notation === 'it' ? it : notation === 'en' ? sym : sym;
+    const shown = transposeSymbol(sym, transpose - capo, flats);
+    const it = shown.replace(/([A-G])([#b]?)/g, (_, l, a) => theory.toItalian(l + a)).replace('maj7', '7+');
+    return notation === 'it' ? it : shown;
   };
   $('chordpro-view').innerHTML = renderChordPro(current.text, label);
   showView('chordpro-view');
-  songKey = analyseChordSheet(current.text);
   renderExplain();
 }
 $('chordpro-view').addEventListener('click', (e) => {
   const c = e.target.closest('.cp-chord');
   if (!c || !c.dataset.chord) return;
-  const pitches = chordSymbolToPitches(c.dataset.chord);
+  const fl = songKey ? songKey.keys[0].flats : false;
+  const sym = transposeSymbol(c.dataset.chord, transpose, fl);
+  const pitches = chordSymbolToPitches(sym);
   if (!pitches) return;
-  selection = { notes: pitches.map((p) => ({ pitch: p, duration: 1 })), beats: [pitches], label: `Accordo ${c.dataset.chord}` };
+  selection = { notes: pitches.map((p) => ({ pitch: p, duration: 1 })), beats: [pitches], label: `Accordo ${sym}` + (capo ? ` (forma ${transposeSymbol(c.dataset.chord, transpose - capo, fl)} con capo ${capo}°)` : '') };
   openExplain();
   renderExplain();
 });
@@ -181,7 +205,7 @@ function analyseSong(s) {
 function analyseChordSheet(text) {
   const notes = [];
   for (const m of text.matchAll(/\[([^\]]+)\]/g)) {
-    const p = chordSymbolToPitches(m[1]);
+    const p = chordSymbolToPitches(transposeSymbol(m[1], transpose));
     if (p) p.forEach((x) => notes.push({ pitch: x, duration: 1 }));
   }
   const keys = theory.detectKey(notes);
@@ -207,7 +231,7 @@ function selectRange(startBeat, endBeat) {
     const ps = beatPitches(beat);
     if (!ps.length) return;
     ps.forEach((p) => notes.push({ pitch: p, duration: beat.playbackDuration }));
-    beats.push({ t, ps });
+    beats.push({ t, ps, frets: beat.notes.filter((n) => n.isStringed).map((n) => ({ string: n.beat.voice.bar.staff.tuning.length - n.string + 1, fret: n.fret + n.beat.voice.bar.staff.capo })), tuning: beat.voice.bar.staff.tuning.map((x) => x + beat.voice.bar.staff.capo) });
     const key = bar.index;
     if (!byBar.has(key)) byBar.set(key, []);
     byBar.get(key).push(...ps);
@@ -218,6 +242,8 @@ function selectRange(startBeat, endBeat) {
   selection = {
     notes,
     beats: beats.map((x) => x.ps),
+    played: beats.length === 1 && beats[0].frets.length ? beats[0].frets : null,
+    playedTuning: beats.length ? beats[0].tuning : null,
     bars: [...byBar.entries()].sort((x, y) => x[0] - y[0]),
     label: startBeat === endBeat ? `Battuta ${firstBar}, nota/accordo selezionato` : `Battute ${Math.min(firstBar, lastBar)}–${Math.max(firstBar, lastBar)}`,
   };
@@ -268,6 +294,7 @@ function renderExplain() {
       Tonalità stimata: <span class="big">${fmt(k.nameIT, k.nameEN)}</span><br>
       Relativa: ${fmt(k.relativeIT, k.relativeEN)}${alt ? ` · alternativa possibile: ${alt}` : ''}<br>
       ${scale ? `Scala: ${fmtList(scale.notesIT, scale.notesEN)}` : ''}
+      ${capoHTML()}
       <span class="hint">Stima statistica basata sulle note (profili Krumhansl): verificala a orecchio.</span></div>`;
   } else {
     $('explain-song').innerHTML = current ? '' : '<p class="hint">Apri un file per iniziare.</p>';
@@ -306,6 +333,7 @@ function renderExplain() {
       `<div><b>${fmt(s.nameIT, s.nameEN)}</b>${s.complete ? '' : ' <span class="muted">(note parziali)</span>'}${fmtList(s.notesIT, s.notesEN)}</div>`).join('');
   }
   if (a.localKey) html += `Tonalità del passaggio: ${fmt(a.localKey.nameIT, a.localKey.nameEN)}`;
+  html += neckHTML(a);
   html += '</div>';
   $('explain-sel').innerHTML = html;
 }
@@ -393,10 +421,12 @@ function zoomStep(dir) {
 }
 $('btn-text').onclick = () => {
   const on = $('btn-text').classList.toggle('on');
-  if (on) { $('text-view').textContent = current.text; showView('text-view'); $('btn-text').classList.remove('hidden'); document.querySelectorAll('.score-only').forEach((g) => g.classList.remove('hidden')); }
+  if (on) { $('text-view').textContent = current.text; showView('text-view'); }
   else showView('score-view');
 };
 $('btn-explain').onclick = toggleExplain;
+$('lefty').checked = lefty;
+$('lefty').onchange = () => { lefty = $('lefty').checked; localStorage.setItem('lefty', lefty ? '1' : '0'); renderExplain(); };
 $('notation').onchange = () => {
   notation = $('notation').value;
   localStorage.setItem('notation', notation);
@@ -434,9 +464,13 @@ tm.onMenu((cmd) => {
     case 'zoomout': zoomStep(-1); break;
     case 'explain': toggleExplain(); break;
     case 'print': tm.print(); break;
+    case 'library': toggleLibrary(); break;
+    case 'stage': toggleStage(); break;
+    case 'tuner': openTuner(); break;
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('stage') && stageKey(e)) return;
   if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName) && api && !$('btn-play').disabled) {
     e.preventDefault();
     api.playPause();
@@ -456,7 +490,7 @@ window.addEventListener('drop', (e) => {
   if (f) tm.openFile(f);
 });
 
-window.__tm = { selectRange: (a, b) => selectRange(a, b), get api() { return api; }, get score() { return score; } };
+window.__tm = { applyTransform: () => applyTransform(), setCapo: (c) => { $('capo-select').value = String(c); $('capo-select').onchange(); }, toggleStage: () => toggleStage(), toggleLibrary: () => toggleLibrary(), neck: () => document.querySelector('.fretboard') !== null, selectRange: (a, b) => selectRange(a, b), get api() { return api; }, get score() { return score; } };
 
 // ------------------------------------------------------------ start
 (async () => {
@@ -466,4 +500,303 @@ window.__tm = { selectRange: (a, b) => selectRange(a, b), get api() { return api
     $('recent').onclick = (e) => { const a = e.target.closest('a[data-path]'); if (a) { e.preventDefault(); tm.openPath(a.dataset.path); } };
   }
   showView('welcome');
+  Object.entries(TUNINGS).forEach(([k, t]) => $('tuning-select').add(new Option(t.it, k)));
+  if (localStorage.getItem('libraryOpen') === '1') toggleLibrary(true);
 })();
+
+// ------------------------------------------------------------ fretboard in explain
+function currentTuning() {
+  if (tuningKey !== 'orig') return TUNINGS[tuningKey].pitches;
+  if (score) {
+    const ti = renderedTrackIndexes() || [0];
+    const st = score.tracks[ti[0]] && score.tracks[ti[0]].staves[0];
+    if (st && st.tuning.length) return st.tuning.slice();
+    const any = score.tracks.map((t) => t.staves[0]).find((x) => x.tuning.length);
+    if (any) return any.tuning.slice();
+  }
+  return TUNINGS.standard.pitches;
+}
+function neckHTML(a) {
+  const labels = notation === 'en' ? 'en' : 'it';
+  const tuning = a.playedTuning && a.playedTuning.length ? a.playedTuning : currentTuning();
+  if (a.chord && !a.chord.single && !a.chord.unknown) {
+    let h = '<br><b>Sul manico</b>' + (selection.played ? ' <span class="muted">(arancio = come è suonato)</span>' : '');
+    h += fretboardSVG({ tuning, pcs: noteSet(a.chord), root: a.chord.root, played: selection.played || [], lefty, labels, flats: a.flats, frets: 15 });
+    return h;
+  }
+  if (a.scales && a.scales[0]) {
+    const s = a.scales[0];
+    const pcs = s.notesEN.map((n) => pcOf(n));
+    return `<br><b>${fmt(s.nameIT, s.nameEN)} sul manico</b>` + fretboardSVG({ tuning, pcs, root: s.root, lefty, labels, flats: a.flats, frets: 15 });
+  }
+  if (a.chord && a.chord.single) return fretboardSVG({ tuning, pcs: [a.chord.root], root: a.chord.root, played: selection.played || [], lefty, labels, flats: a.flats, frets: 15 });
+  return '';
+}
+const PCN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function pcOf(n) { return (PCN[n[0]] + (n.includes('♯') || n.includes('#') ? 1 : 0) - (n.includes('♭') || /^[A-G]b/.test(n) ? 1 : 0) + 12) % 12; }
+function noteSet(chord) { return chord.notesEN.map(pcOf); }
+
+// ------------------------------------------------------------ capo suggestion
+function capoHTML() {
+  let chords = [];
+  if (score) chords = scoreChords(score);
+  else if (current && current.kind === 'chordpro') chords = [...current.text.matchAll(/\[([^\]]+)\]/g)].map((m) => transposeSymbol(m[1], transpose));
+  const sug = suggestCapo(chords);
+  if (!sug || sug.capo === 0 || sug.openRatio <= sug.baseRatio) return '';
+  const shapes = sug.shapes.slice(0, 8).map((x) => fmt(theory.toItalian(x.shape.replace(/m.*$|7.*$|sus.*$|add.*$|5$/, '')) + x.shape.replace(/^[A-G][#b]?/, '').replace('maj7', '7+'), x.shape)).join(', ');
+  return `<div class="capo-box">🎸 Capotasto consigliato: <b>${sug.capo}° tasto</b>. Suoni forme aperte: ${shapes}.
+    ${sug.capo !== capo ? `<br><button id="btn-apply-capo" data-capo="${sug.capo}">Applica capotasto ${sug.capo}°</button>` : ''}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#btn-apply-capo');
+  if (b) { $('capo-select').value = b.dataset.capo; $('capo-select').onchange(); }
+});
+
+// ------------------------------------------------------------ transpose / capo / tuning
+function applyTransform() {
+  if (current && current.kind === 'chordpro') { renderChordProView(); return; }
+  if (!score || !api) return;
+  let failed = 0;
+  for (const t of score.tracks) for (const st of t.staves) {
+    if (st.isPercussion) continue;
+    if (st._origTransposition === undefined) st._origTransposition = st.transpositionPitch;
+    if (st.stringTuning.tunings.length) {
+      if (!st._origTuning) {
+        st._origTuning = st.stringTuning.tunings.slice();
+        st._origCapo = st.capo;
+        st._origName = st.stringTuning.name;
+        for (const bar of st.bars) for (const v of bar.voices) for (const b of v.beats) for (const n of b.notes) n._o = [n.string, n.fret];
+      }
+      for (const bar of st.bars) for (const v of bar.voices) for (const b of v.beats) for (const n of b.notes) if (n._o) [n.string, n.fret] = n._o;
+      const sameStrings = tuningKey !== 'orig' && TUNINGS[tuningKey].pitches.length === st._origTuning.length;
+      const base = sameStrings ? TUNINGS[tuningKey].pitches : st._origTuning;
+      st.stringTuning.tunings = st._origTuning.map((p) => p + st._origCapo);
+      failed += retabStaff(st, base.map((p) => p + capo), transpose);
+      st.stringTuning.tunings = base.slice();
+      st.stringTuning.name = sameStrings ? TUNINGS[tuningKey].en : st._origName;
+      st.capo = capo;
+    } else {
+      st.transpositionPitch = st._origTransposition - transpose;
+    }
+  }
+  const ti = renderedTrackIndexes();
+  setLoading(true, 'Aggiorno lo spartito…');
+  api.renderScore(score, ti || score.tracks.map((t) => t.index));
+  songKey = analyseSong(score);
+  selection = null;
+  renderExplain();
+  if (failed) notice(`${failed} note non si possono suonare con questa combinazione e sono rimaste al tasto originale.`);
+}
+$('tr-up').onclick = () => { transpose = Math.min(12, transpose + 1); $('tr-val').textContent = (transpose > 0 ? '+' : '') + transpose; applyTransform(); };
+$('tr-down').onclick = () => { transpose = Math.max(-12, transpose - 1); $('tr-val').textContent = (transpose > 0 ? '+' : '') + transpose; applyTransform(); };
+$('capo-select').onchange = () => { capo = parseInt($('capo-select').value, 10); applyTransform(); };
+$('tuning-select').onchange = () => { tuningKey = $('tuning-select').value; applyTransform(); };
+
+// ------------------------------------------------------------ A-B loop
+$('btn-a').onclick = () => {
+  if (!lastBeat) return notice('Clicca prima la nota da cui iniziare il loop, poi premi A.');
+  abStart = lastBeat;
+  $('btn-a').classList.add('on');
+  api.highlightPlaybackRange(abStart, abStart);
+};
+$('btn-b').onclick = () => {
+  if (!abStart || !lastBeat) return notice('Imposta prima A (clicca una nota e premi A), poi clicca la nota finale e premi B.');
+  const [s, e] = abStart.absolutePlaybackStart <= lastBeat.absolutePlaybackStart ? [abStart, lastBeat] : [lastBeat, abStart];
+  api.highlightPlaybackRange(s, e);
+  api.applyPlaybackRangeFromHighlight();
+  api.isLooping = true;
+  $('btn-loop').classList.add('on');
+  $('btn-b').classList.add('on');
+  selectRange(s, e);
+};
+$('btn-ab-clear').onclick = () => {
+  if (!api) return;
+  api.clearPlaybackRangeHighlight();
+  api.playbackRange = null;
+  abStart = null;
+  $('btn-a').classList.remove('on'); $('btn-b').classList.remove('on');
+};
+
+// ------------------------------------------------------------ favourites & library
+function setFav(on) { $('btn-fav').textContent = on ? '★' : '☆'; $('btn-fav').classList.toggle('on', on); }
+$('btn-fav').onclick = async () => { if (current && current.path) { setFav(await tm.libFav(current.path)); renderLibrary(); } };
+function toggleLibrary(force) {
+  const show = force !== undefined ? force : $('library').classList.contains('hidden');
+  $('library').classList.toggle('hidden', !show);
+  $('btn-library').classList.toggle('on', show);
+  localStorage.setItem('libraryOpen', show ? '1' : '0');
+  if (show) renderLibrary();
+}
+$('btn-library').onclick = () => toggleLibrary();
+$('lib-add-folder').onclick = async () => { const n = await tm.libAddFolder(); if (n) notice(`Aggiunti ${n} file alla libreria.`); renderLibrary(); };
+$('lib-search').oninput = () => renderLibrary();
+document.querySelectorAll('.lib-tabs button').forEach((b) => (b.onclick = () => {
+  libTab = b.dataset.tab;
+  document.querySelectorAll('.lib-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  renderLibrary();
+}));
+function itemHTML(i, extra = '') {
+  const cur = current && current.path === i.path ? ' current' : '';
+  return `<div class="lib-item${cur}${i.missing ? ' missing' : ''}" data-path="${esc(i.path)}" title="${esc(i.path)}">
+    <button class="fav" data-act="fav">${i.favorite ? '★' : '☆'}</button>
+    <div class="t"><div>${esc(i.title)}</div><div class="a">${esc(i.artist || i.path.split('.').pop().toUpperCase())}</div></div>${extra}</div>`;
+}
+async function renderLibrary() {
+  if ($('library').classList.contains('hidden')) return;
+  const lib = await tm.lib();
+  const q = $('lib-search').value.trim().toLowerCase();
+  const match = (i) => !q || (i.title + ' ' + (i.artist || '') + ' ' + i.path).toLowerCase().includes(q);
+  const byPath = new Map(lib.items.map((i) => [i.path, i]));
+  let html = '';
+  if (libTab === 'sets') {
+    html += '<button id="sl-new-btn">＋ Nuova scaletta</button>';
+    for (const s of lib.setlists) {
+      html += `<div class="setlist-head" data-set="${esc(s.name)}"><span>🎶 ${esc(s.name)} (${s.items.length})</span>
+        <button data-act="play-set" title="Suona la scaletta in modalità palco">▶</button><button data-act="del-set" title="Elimina scaletta">🗑</button></div>`;
+      s.items.forEach((p) => {
+        const i = byPath.get(p) || { path: p, title: p.split('/').pop(), missing: true };
+        if (match(i)) html += itemHTML(i, `<button data-act="up" data-set="${esc(s.name)}">↑</button><button data-act="down" data-set="${esc(s.name)}">↓</button><button data-act="unset" data-set="${esc(s.name)}">✕</button>`);
+      });
+    }
+    if (!lib.setlists.length) html += '<p class="hint">Nessuna scaletta. Aprendo un brano puoi usare “＋ Scaletta”.</p>';
+  } else {
+    const items = lib.items.filter((i) => (libTab === 'fav' ? i.favorite : true) && match(i))
+      .sort((x, y) => (y.lastOpened || y.addedAt) - (x.lastOpened || x.addedAt));
+    html += items.map((i) => itemHTML(i, '<button data-act="remove" title="Togli dalla libreria">✕</button>')).join('');
+    if (!items.length) html += `<p class="hint">${libTab === 'fav' ? 'Nessun preferito: usa ☆ accanto al titolo.' : 'La libreria è vuota: apri un file o aggiungi una cartella.'}</p>`;
+  }
+  $('lib-list').innerHTML = html;
+}
+$('lib-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  const item = e.target.closest('.lib-item');
+  const head = e.target.closest('.setlist-head');
+  if (btn && btn.id === 'sl-new-btn') return openSetlistDialog(null);
+  if (btn && head) {
+    const name = head.dataset.set;
+    if (btn.dataset.act === 'del-set') await tm.setlistDelete(name);
+    if (btn.dataset.act === 'play-set') return playSetlist(name, 0);
+    return renderLibrary();
+  }
+  if (!item) return;
+  const p = item.dataset.path;
+  if (btn) {
+    const act = btn.dataset.act;
+    if (act === 'fav') { const on = await tm.libFav(p); if (current && current.path === p) setFav(on); }
+    if (act === 'remove') await tm.libRemove(p);
+    if (act === 'unset') await tm.setlistRemove(btn.dataset.set, p);
+    if (act === 'up' || act === 'down') await tm.setlistMove(btn.dataset.set, p, act === 'up' ? -1 : 1);
+    return renderLibrary();
+  }
+  setlistCtx = null;
+  tm.openPath(p);
+});
+
+// setlist dialog
+let setlistTarget = null;
+async function openSetlistDialog(path) {
+  setlistTarget = path;
+  const lib = await tm.lib();
+  $('sl-existing').innerHTML = '';
+  lib.setlists.forEach((s) => $('sl-existing').add(new Option(s.name, s.name)));
+  $('sl-existing').classList.toggle('hidden', !path || !lib.setlists.length);
+  $('sl-new').value = '';
+  $('setlist-dialog').showModal();
+}
+$('btn-setlist-add').onclick = () => current && current.path && openSetlistDialog(current.path);
+$('setlist-dialog').addEventListener('close', async () => {
+  if ($('setlist-dialog').returnValue !== 'ok') return;
+  const name = $('sl-new').value.trim() || (setlistTarget ? $('sl-existing').value : '');
+  if (!name) return;
+  if (setlistTarget) await tm.setlistAdd(name, setlistTarget); else await tm.setlistCreate(name);
+  if (!$('library').classList.contains('hidden')) { libTab = 'sets'; document.querySelectorAll('.lib-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'sets')); }
+  renderLibrary();
+  notice(setlistTarget ? `Aggiunto alla scaletta “${name}”.` : `Scaletta “${name}” creata.`);
+});
+
+async function playSetlist(name, index) {
+  const lib = await tm.lib();
+  const s = lib.setlists.find((x) => x.name === name);
+  if (!s || !s.items.length) return notice('La scaletta è vuota.');
+  index = (index + s.items.length) % s.items.length;
+  setlistCtx = { name, index, total: s.items.length };
+  tm.openPath(s.items[index]);
+  if (!document.body.classList.contains('stage')) toggleStage(true);
+  updateStageTitle();
+}
+function updateStageTitle() {
+  $('st-title').textContent = (current ? current.name : '') + (setlistCtx ? `  (${setlistCtx.index + 1}/${setlistCtx.total})` : '');
+  $('st-prev').classList.toggle('hidden', !setlistCtx); $('st-next').classList.toggle('hidden', !setlistCtx);
+}
+tm.onFile(() => setTimeout(updateStageTitle, 0));
+
+// ------------------------------------------------------------ stage mode
+let scrollRaf = null, scrolling = false, scrollAcc = 0;
+function scrollEl() {
+  const v = [...document.querySelectorAll('.view')].find((x) => !x.classList.contains('hidden'));
+  if (!v) return null;
+  return v.id === 'score-view' ? $('at-viewport') : v;
+}
+function toggleStage(force) {
+  const on = force !== undefined ? force : !document.body.classList.contains('stage');
+  document.body.classList.toggle('stage', on);
+  tm.fullscreen(on);
+  if (!on) { stopScroll(); setlistCtx = null; }
+  updateStageTitle();
+}
+function startScroll() {
+  scrolling = true; $('st-play').textContent = '⏸';
+  let last = performance.now();
+  const step = (t) => {
+    const el = scrollEl();
+    const speed = parseInt($('st-speed').value, 10); // px per second
+    scrollAcc += ((t - last) / 1000) * speed;
+    last = t;
+    if (el && scrollAcc >= 1) { el.scrollTop += Math.floor(scrollAcc); scrollAcc -= Math.floor(scrollAcc); }
+    scrollRaf = requestAnimationFrame(step);
+  };
+  scrollRaf = requestAnimationFrame(step);
+}
+function stopScroll() { scrolling = false; cancelAnimationFrame(scrollRaf); $('st-play').textContent = '▶'; }
+function stagePlay() {
+  if (current && ['score', 'tex'].includes(current.kind) && api && !$('btn-play').disabled) api.playPause();
+  else if (scrolling) stopScroll(); else startScroll();
+}
+function pageScroll(dir) { const el = scrollEl(); if (el) el.scrollBy({ top: dir * el.clientHeight * 0.85, behavior: 'smooth' }); }
+function stageKey(e) {
+  if (e.target.matches('input, textarea, select')) return false;
+  switch (e.key) {
+    case 'Escape': toggleStage(false); break;
+    case ' ': stagePlay(); break;
+    case 'PageDown': case 'ArrowDown': pageScroll(1); break;
+    case 'PageUp': case 'ArrowUp': pageScroll(-1); break;
+    case 'ArrowRight': if (setlistCtx) playSetlist(setlistCtx.name, setlistCtx.index + 1); else pageScroll(1); break;
+    case 'ArrowLeft': if (setlistCtx) playSetlist(setlistCtx.name, setlistCtx.index - 1); else pageScroll(-1); break;
+    default: return false;
+  }
+  e.preventDefault();
+  return true;
+}
+$('btn-stage').onclick = () => toggleStage();
+$('st-exit').onclick = () => toggleStage(false);
+$('st-play').onclick = stagePlay;
+$('st-next').onclick = () => setlistCtx && playSetlist(setlistCtx.name, setlistCtx.index + 1);
+$('st-prev').onclick = () => setlistCtx && playSetlist(setlistCtx.name, setlistCtx.index - 1);
+function stageZoom(dir) {
+  const el = scrollEl();
+  if (!el || el.id === 'at-viewport') return zoomStep(dir);
+  const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+  el.style.fontSize = Math.max(10, Math.min(60, fs + dir * 2)) + 'px';
+}
+$('st-zoom-in').onclick = () => stageZoom(1);
+$('st-zoom-out').onclick = () => stageZoom(-1);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('stage') && false) toggleStage(false); });
+
+// ------------------------------------------------------------ tuner
+let tuner = null;
+async function openTuner() {
+  await tm.micAccess();
+  tuner = new Tuner($('tuner'), { getTuning: currentTuning, notation: () => notation });
+  tuner.start();
+}
+$('btn-tuner').onclick = openTuner;

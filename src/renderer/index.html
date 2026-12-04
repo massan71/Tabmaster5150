@@ -9,14 +9,19 @@
 <body>
 <header id="toolbar">
   <div class="drag-spacer"></div>
+  <button id="btn-library" class="toggle" title="Libreria (⌘L)">📚</button>
   <button id="btn-open" title="Apri file (⌘O)">📂 Apri</button>
   <button id="btn-search" title="Cerca spartiti online (⇧⌘F)">🌐 Cerca online</button>
   <span id="doc-title">TabMaster5150</span>
+  <button id="btn-fav" class="hidden" title="Aggiungi/togli dai preferiti">☆</button>
+  <button id="btn-setlist-add" class="hidden" title="Aggiungi a una scaletta">＋ Scaletta</button>
+  <button id="btn-tuner" title="Accordatore (⌘T)">🎚</button>
+  <button id="btn-stage" title="Modalità palco (⇧⌘P)">🎤 Palco</button>
   <button id="btn-explain" class="toggle" title="Spiega teoria (⌘E)">🎓 Spiega</button>
   <button id="btn-settings" title="Impostazioni">⚙︎</button>
 </header>
-<div id="controls" class="score-only">
-  <div class="group">
+<div id="controls" class="hidden">
+  <div class="group" id="play-group">
     <button id="btn-stop" title="Stop">⏹</button>
     <button id="btn-play" title="Play / Pausa (Spazio)" disabled>▶</button>
     <span id="time">0:00 / 0:00</span>
@@ -24,8 +29,16 @@
     <button id="btn-metronome" class="toggle" title="Metronomo">🥁</button>
     <button id="btn-countin" class="toggle" title="Conteggio iniziale">1-2-3</button>
     <button id="btn-loop" class="toggle" title="Ripeti selezione / brano">🔁</button>
+    <button id="btn-a" title="Inizio loop A: clicca una nota e poi A">A</button>
+    <button id="btn-b" title="Fine loop B: clicca una nota e poi B">B</button>
+    <button id="btn-ab-clear" title="Togli loop A-B">✕</button>
   </div>
-  <div class="group">
+  <div class="group" id="transform-group">
+    <label title="Trasponi (semitoni)">Trasp. <button id="tr-down">−</button> <span id="tr-val">0</span> <button id="tr-up">+</button></label>
+    <label title="Capotasto">Capo <select id="capo-select"><option value="0">–</option><option value="1">1°</option><option value="2">2°</option><option value="3">3°</option><option value="4">4°</option><option value="5">5°</option><option value="6">6°</option><option value="7">7°</option><option value="8">8°</option><option value="9">9°</option></select></label>
+    <label title="Accordatura" class="tuning-label">Accord. <select id="tuning-select"><option value="orig">Originale</option></select></label>
+  </div>
+  <div class="group" id="view-group">
     <select id="track-select" title="Traccia"></select>
     <select id="stave-select" title="Visualizza">
       <option value="Default">Auto</option>
@@ -46,6 +59,12 @@
 </div>
 
 <div id="main">
+  <aside id="library" class="hidden">
+    <div class="explain-head"><h2>📚 Libreria</h2><button id="lib-add-folder" title="Aggiungi una cartella di file">＋ Cartella</button></div>
+    <input id="lib-search" type="search" placeholder="Cerca titolo o artista">
+    <div class="lib-tabs"><button data-tab="all" class="on">Tutti</button><button data-tab="fav">★ Preferiti</button><button data-tab="sets">Scalette</button></div>
+    <div id="lib-list"></div>
+  </aside>
   <section id="viewer">
     <div id="welcome" class="view">
       <img src="icon.png" width="128" height="128" alt=""><h1>TabMaster5150</h1>
@@ -74,6 +93,7 @@
   <aside id="explain" class="hidden">
     <div class="explain-head">
       <h2>🎓 Spiega</h2>
+      <label class="notation" title="Manico per mancini"><input type="checkbox" id="lefty"> Mancino</label>
       <label class="notation">Notazione:
         <select id="notation">
           <option value="both">Do (C)</option><option value="it">Italiana</option><option value="en">Inglese</option>
@@ -94,6 +114,25 @@
   </aside>
 </div>
 
+<div id="stage-bar">
+  <button id="st-prev" title="Brano precedente (←)">⏮</button>
+  <span id="st-title"></span>
+  <button id="st-next" title="Brano successivo (→)">⏭</button>
+  <button id="st-play" title="Play / scorrimento (Spazio)">▶</button>
+  <label title="Velocità di scorrimento automatico">⇣ <input id="st-speed" type="range" min="0" max="120" value="30"></label>
+  <button id="st-zoom-out">A−</button><button id="st-zoom-in">A+</button>
+  <button id="st-exit" title="Esci (Esc)">✕</button>
+</div>
+<dialog id="tuner"></dialog>
+<dialog id="setlist-dialog">
+  <form method="dialog">
+    <h2>Aggiungi a scaletta</h2>
+    <select id="sl-existing"></select>
+    <p class="hint">oppure crea una nuova scaletta:</p>
+    <input id="sl-new" placeholder="Nome nuova scaletta, es. Concerto sabato">
+    <menu><button value="cancel">Annulla</button><button value="ok">Aggiungi</button></menu>
+  </form>
+</dialog>
 <dialog id="settings">
   <form method="dialog">
     <h2>Impostazioni</h2>

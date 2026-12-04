@@ -1,7 +1,7 @@
 {
   "name": "tabmaster5150",
   "productName": "TabMaster5150",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lettore di tablature e spartiti per chitarra (Guitar Pro, MusicXML, MIDI, tab ASCII, ChordPro, PDF)",
   "main": "src/main/main.js",
   "author": "Max",
@@ -37,7 +37,10 @@
       ],
       "icon": "build/icon.icns",
       "identity": null,
-      "darkModeSupport": true
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "TabMaster5150 usa il microfono solo per l'accordatore."
+      }
     },
     "files": [
       "src/**/*",
