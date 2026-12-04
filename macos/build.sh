@@ -55,6 +55,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 if [[ $SIGN == 1 ]]; then
   echo "==> Firma ad-hoc"
+  xattr -cr "$APP"
   codesign --force --deep --sign - "$APP"
   codesign --verify --deep --strict "$APP"
 fi
