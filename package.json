@@ -1,7 +1,7 @@
 {
   "name": "tabmaster5150",
   "productName": "TabMaster5150",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Lettore di tablature e spartiti per chitarra (Guitar Pro, MusicXML, MIDI, tab ASCII, ChordPro, PDF)",
   "main": "src/main/main.js",
   "author": "Max",
