@@ -1,0 +1,9 @@
+#search-form { display: flex; gap: 6px; flex: 1; -webkit-app-region: no-drag; }
+#q { flex: 1; min-width: 200px; }
+#sites { display: flex; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
+#sites button.on { background: var(--accent); color: #1d1f24; }
+#search-main { display: flex; flex: 1; min-height: 0; }
+#sites, #status { flex: none; }
+#web { flex: 1; height: 100%; background: #fff; }
+#ai-results { width: 380px; background: var(--panel); border-left: 1px solid var(--border); padding: 12px; overflow-y: auto; line-height: 1.55; }
+#status { height: 28px; line-height: 28px; padding: 0 10px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--border); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -1,0 +1,107 @@
+{
+  "name": "tabmaster5150",
+  "productName": "TabMaster5150",
+  "version": "0.1.0",
+  "description": "Lettore di tablature e spartiti per chitarra (Guitar Pro, MusicXML, MIDI, tab ASCII, ChordPro, PDF)",
+  "main": "src/main/main.js",
+  "author": "Max",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "dist:mac": "electron-builder --mac dir --arm64"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@coderline/alphatab": "1.9.0",
+    "@tonejs/midi": "^2.0.28"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "net.sangalli.tabmaster5150",
+    "productName": "TabMaster5150",
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "identity": null,
+      "darkModeSupport": true
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map",
+      "!node_modules/@coderline/alphatab/dist/*.{js,d.ts}",
+      "!node_modules/@coderline/alphatab/dist/*.min.mjs",
+      "!node_modules/@coderline/alphatab/dist/*{vite,webpack}*",
+      "!node_modules/@coderline/alphatab/dist/soundfont/*.sf3"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "gp3",
+          "gp4",
+          "gp5",
+          "gpx",
+          "gp"
+        ],
+        "name": "Guitar Pro",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "musicxml",
+          "mxl"
+        ],
+        "name": "MusicXML",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mid",
+          "midi",
+          "kar"
+        ],
+        "name": "MIDI",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cho",
+          "chopro",
+          "chordpro",
+          "crd",
+          "tab"
+        ],
+        "name": "Tab / ChordPro",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "capx",
+          "atex"
+        ],
+        "name": "Spartito",
+        "role": "Viewer"
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "asar": true,
+    "publish": null
+  }
+}

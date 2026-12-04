@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app:; style-src 'self' 'unsafe-inline' app:; img-src 'self' app: data:">
+<title>Cerca spartiti online</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="search.css">
+</head>
+<body>
+<header id="toolbar">
+  <div class="drag-spacer"></div>
+  <form id="search-form">
+    <input id="q" type="search" placeholder="Titolo e artista, es. Wonderwall Oasis" autofocus>
+    <button type="submit">Cerca</button>
+  </form>
+  <button id="btn-ai-find" title="Usa l'AI con ricerca web per trovare i link migliori">✨ Trova con AI</button>
+  <div class="group">
+    <button id="back" title="Indietro">◀</button>
+    <button id="fwd" title="Avanti">▶</button>
+    <button id="reload" title="Ricarica">⟳</button>
+    <button id="external" title="Apri nel browser">↗</button>
+  </div>
+</header>
+<nav id="sites"></nav>
+<div id="search-main">
+  <webview id="web" partition="persist:search" src="about:blank" allowpopups></webview>
+  <aside id="ai-results" class="hidden"><div class="explain-head"><h2>✨ Risultati AI</h2><button id="close-ai">✕</button></div><div id="ai-body"></div></aside>
+</div>
+<footer id="status">I file scaricati (Guitar Pro, MusicXML, MIDI, PDF…) si aprono automaticamente in TabMaster5150 e vengono salvati in Download/TabMaster5150.</footer>
+<script src="search.js"></script>
+</body>
+</html>

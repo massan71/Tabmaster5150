@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect x="0" y="0" width="1024" height="1024" fill="#c8161d"/>
+    <g fill="#f4f1ea">
+      <rect x="-300" y="250" width="1700" height="70" transform="rotate(-28 512 512)"/>
+      <rect x="-300" y="560" width="1700" height="46" transform="rotate(-28 512 512)"/>
+      <rect x="-300" y="400" width="1700" height="58" transform="rotate(62 512 512)"/>
+      <rect x="-300" y="760" width="1700" height="36" transform="rotate(14 512 512)"/>
+    </g>
+    <g fill="#111">
+      <rect x="-300" y="330" width="1700" height="40" transform="rotate(-28 512 512)"/>
+      <rect x="-300" y="470" width="1700" height="30" transform="rotate(62 512 512)"/>
+      <rect x="-300" y="180" width="1700" height="54" transform="rotate(14 512 512)"/>
+      <rect x="-300" y="690" width="1700" height="26" transform="rotate(-28 512 512)"/>
+    </g>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shade)"/>
+  </g>
+  <g transform="translate(512 520)">
+    <path d="M0 260 C -90 170 -250 20 -250 -110 C -250 -220 -140 -270 0 -270 C 140 -270 250 -220 250 -110 C 250 20 90 170 0 260 Z"
+          fill="#f4f1ea" stroke="#111" stroke-width="22"/>
+    <g stroke="#111" stroke-width="7">
+      <line x1="-190" y1="-170" x2="190" y2="-170"/><line x1="-205" y1="-128" x2="205" y2="-128"/>
+      <line x1="-210" y1="-86" x2="210" y2="-86"/><line x1="-200" y1="-44" x2="200" y2="-44"/>
+      <line x1="-178" y1="-2" x2="178" y2="-2"/><line x1="-146" y1="40" x2="146" y2="40"/>
+    </g>
+    <g font-family="Helvetica, Arial, sans-serif" font-weight="900" font-size="62" text-anchor="middle" fill="#c8161d" stroke="#f4f1ea" stroke-width="10" paint-order="stroke">
+      <text x="-110" y="-108">5</text><text x="-36" y="-66">1</text><text x="38" y="-150">5</text><text x="112" y="-24">0</text>
+    </g>
+    <text x="0" y="150" font-family="Helvetica, Arial, sans-serif" font-weight="900" font-size="88" text-anchor="middle" fill="#111">TAB</text>
+  </g>
+</svg>

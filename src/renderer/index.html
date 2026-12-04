@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app: 'unsafe-eval'; style-src 'self' 'unsafe-inline' app:; font-src 'self' app: data:; img-src 'self' app: data: blob:; media-src 'self' app: blob:; worker-src 'self' app: blob:; connect-src 'self' app: blob: data:; frame-src app:; object-src app:">
+<title>TabMaster5150</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="toolbar">
+  <div class="drag-spacer"></div>
+  <button id="btn-open" title="Apri file (⌘O)">📂 Apri</button>
+  <button id="btn-search" title="Cerca spartiti online (⇧⌘F)">🌐 Cerca online</button>
+  <span id="doc-title">TabMaster5150</span>
+  <button id="btn-explain" class="toggle" title="Spiega teoria (⌘E)">🎓 Spiega</button>
+  <button id="btn-settings" title="Impostazioni">⚙︎</button>
+</header>
+<div id="controls" class="score-only">
+  <div class="group">
+    <button id="btn-stop" title="Stop">⏹</button>
+    <button id="btn-play" title="Play / Pausa (Spazio)" disabled>▶</button>
+    <span id="time">0:00 / 0:00</span>
+    <label title="Velocità">🐢 <input id="speed" type="range" min="25" max="150" step="5" value="100"> <span id="speed-val">100%</span></label>
+    <button id="btn-metronome" class="toggle" title="Metronomo">🥁</button>
+    <button id="btn-countin" class="toggle" title="Conteggio iniziale">1-2-3</button>
+    <button id="btn-loop" class="toggle" title="Ripeti selezione / brano">🔁</button>
+  </div>
+  <div class="group">
+    <select id="track-select" title="Traccia"></select>
+    <select id="stave-select" title="Visualizza">
+      <option value="Default">Auto</option>
+      <option value="ScoreTab">Spartito + Tab</option>
+      <option value="Tab">Solo Tab</option>
+      <option value="Score">Solo spartito</option>
+    </select>
+    <select id="layout-select" title="Impaginazione">
+      <option value="Page">Pagina</option>
+      <option value="Horizontal">Orizzontale</option>
+    </select>
+    <select id="zoom-select" title="Zoom">
+      <option value="0.6">60%</option><option value="0.8">80%</option><option value="1" selected>100%</option>
+      <option value="1.2">120%</option><option value="1.5">150%</option><option value="2">200%</option>
+    </select>
+    <button id="btn-text" class="toggle hidden" title="Mostra il testo originale">📝 Testo</button>
+  </div>
+</div>
+
+<div id="main">
+  <section id="viewer">
+    <div id="welcome" class="view">
+      <img src="icon.png" width="128" height="128" alt=""><h1>TabMaster5150</h1>
+      <p>Trascina qui un file oppure <a href="#" id="welcome-open">aprilo</a>, oppure <a href="#" id="welcome-search">cercalo online</a>.</p>
+      <div class="formats">
+        <div><b>Tablature e spartiti</b><br>Guitar Pro 3, 4, 5, 6, 7, 8 (.gp3 .gp4 .gp5 .gpx .gp)<br>MusicXML (.xml .musicxml .mxl)<br>Capella (.capx), alphaTex (.atex)</div>
+        <div><b>Convertiti</b><br>MIDI (.mid .midi .kar)<br>Tab di testo ASCII (.txt .tab)</div>
+        <div><b>Da leggere</b><br>ChordPro (.cho .chopro .crd)<br>PDF, immagini (PNG, JPG…)</div>
+      </div>
+      <div id="recent"></div>
+      <p class="disclaimer">Un tributo a Eddie Van Halen. TabMaster5150 non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen.</p>
+    </div>
+    <div id="score-view" class="view hidden">
+      <div id="at-viewport"><div id="at"></div></div>
+      <div id="notice" class="hidden"></div>
+    </div>
+    <pre id="text-view" class="view hidden"></pre>
+    <div id="chordpro-view" class="view hidden"></div>
+    <iframe id="pdf-view" class="view hidden"></iframe>
+    <div id="image-view" class="view hidden"><img id="image"></div>
+    <div id="message-view" class="view hidden"></div>
+    <div id="loading" class="hidden">Caricamento…</div>
+    <div id="drop-overlay" class="hidden">Rilascia per aprire</div>
+  </section>
+
+  <aside id="explain" class="hidden">
+    <div class="explain-head">
+      <h2>🎓 Spiega</h2>
+      <label class="notation">Notazione:
+        <select id="notation">
+          <option value="both">Do (C)</option><option value="it">Italiana</option><option value="en">Inglese</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint">Clicca una nota o trascina sullo spartito per selezionare battute. Viene analizzato ciò che selezioni.</p>
+    <div id="explain-song"></div>
+    <div id="explain-sel"></div>
+    <div class="ai-box">
+      <textarea id="ai-question" rows="2" placeholder="Domanda per l'AI (facoltativa), es. come la suono?"></textarea>
+      <div class="ai-buttons">
+        <button id="btn-ai">✨ Chiedi all'AI</button>
+        <button id="btn-web">🔎 Cerca sul web</button>
+      </div>
+      <div id="ai-answer"></div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Impostazioni</h2>
+    <p>Per le spiegazioni con l'AI e la ricerca intelligente serve una chiave API Claude
+      (creala su <a href="#" data-url="https://platform.claude.com/settings/keys">platform.claude.com</a>). Viene salvata cifrata nel Portachiavi del Mac.
+      La teoria di base (accordi, scale, tonalità) funziona anche senza chiave.</p>
+    <input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off">
+    <p id="key-status" class="hint"></p>
+    <menu>
+      <button value="cancel">Annulla</button>
+      <button id="btn-clear-key" value="clear">Rimuovi chiave</button>
+      <button id="btn-save-key" value="save">Salva</button>
+    </menu>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
