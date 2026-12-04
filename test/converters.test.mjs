@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import * as at from '@coderline/alphatab';
 import * as theory from '../src/renderer/theory.js';
 import { chordSymbolToPitches } from '../src/renderer/chordpro.js';
@@ -9,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { midiToAlphaTex } = require('../src/shared/midi.js');
 const { asciiTabToAlphaTex } = require('../src/shared/asciitab.js');
 const { analyse } = require('../src/main/detect.js');
-const S = new URL('../samples/', import.meta.url).pathname;
+const S = fileURLToPath(new URL('../samples/', import.meta.url));
 
 test('MIDI converts to a playable alphaTab score', () => {
   const s = at.importer.ScoreLoader.loadAlphaTex(midiToAlphaTex(fs.readFileSync(S + 'esempio.mid'), 'x'));
