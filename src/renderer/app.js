@@ -505,7 +505,11 @@ $('settings').addEventListener('close', async () => {
   if ($('api-key').value.trim()) o.apiKey = $('api-key').value.trim();
   if ($('ollama-key').value.trim()) o.ollamaKey = $('ollama-key').value.trim();
   if (window.TM_NATIVE) o.iCloud = $('set-icloud').checked;
+  const st = await tm.getSettings();
+  const syncing = o.iCloud && !st.iCloud;
+  if (syncing) setLoading(true, t('Copio libreria e file in iCloud Drive… può richiedere qualche minuto.'));
   const res = await tm.setSettings(o);
+  if (syncing) setLoading(false);
   if (res && res.error) { notice(res.error); return; }
   if (o.iCloud !== undefined) renderLibrary();
   if (o.lang !== lang) {

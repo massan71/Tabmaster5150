@@ -46,7 +46,9 @@ enum Bridge {
             if let v = o["apiKey"] as? String { Keychain.set(v.trimmingCharacters(in: .whitespacesAndNewlines)) }
             if let v = o["ollamaKey"] as? String { Keychain.set(v.trimmingCharacters(in: .whitespacesAndNewlines), account: Keychain.ollama) }
             if let v = o["iCloud"] as? Bool, v != store.iCloudOn {
-                do { try store.setICloud(v) } catch { return ["error": error.localizedDescription] }
+                // Copying the library's files can take minutes: do it off the main thread.
+                do { try await Task.detached(priority: .userInitiated) { try Store.shared.setICloud(v) }.value }
+                catch { return ["error": error.localizedDescription] }
             }
             if let v = o["lang"] as? String, v != Prefs.lang {
                 Prefs.lang = v
