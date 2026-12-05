@@ -26,6 +26,9 @@ enum MenuBuilder {
         let file = NSMenu(title: "File")
         file.addItem(withTitle: L.t("Apri…"), action: #selector(MenuTarget.openDocument), keyEquivalent: "o").target = MenuTarget.shared
         let recentItem = file.addItem(withTitle: L.t("Apri recenti"), action: nil, keyEquivalent: "")
+        // When the menu bar is rebuilt (language change) the shared submenu is still attached
+        // to the old item: AppKit throws if it is added to a second one.
+        recentMenu.supermenu?.items.first { $0.submenu === recentMenu }?.submenu = nil
         recentItem.submenu = recentMenu
         refreshRecent()
         file.addItem(.separator())
