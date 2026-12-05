@@ -2,10 +2,10 @@
   "name": "tabmaster5150",
   "productName": "TabMaster5150",
   "version": "0.4.0",
-  "description": "Lettore di tablature e spartiti per chitarra (Guitar Pro, MusicXML, MIDI, tab ASCII, ChordPro, PDF)",
+  "description": "Guitar tab and sheet music reader for macOS: Guitar Pro, MusicXML, MIDI, ASCII tabs, ChordPro and PDF, with playback, theory explanations and practice tools.",
   "main": "src/main/main.js",
   "author": "Max",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "private": true,
   "type": "commonjs",
   "scripts": {

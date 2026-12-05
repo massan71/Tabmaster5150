@@ -153,8 +153,9 @@ final class MenuTarget: NSObject {
     }
     @objc func about() {
         let credits = NSAttributedString(string: """
-        Lettore di tablature e spartiti per chitarra.
-        Rendering e riproduzione: alphaTab (MPL-2.0), font Bravura (OFL), suoni Sonivox.
+        \(L.t("Lettore di tablature e spartiti per chitarra."))
+        \(L.t("Rendering e riproduzione: alphaTab (MPL-2.0), font Bravura (OFL), suoni Sonivox."))
+        \(L.t("Software libero con licenza GPL-3.0."))
 
         \(AppModel.disclaimer)
         """, attributes: [.font: NSFont.systemFont(ofSize: 11)])

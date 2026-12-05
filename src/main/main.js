@@ -301,13 +301,14 @@ ipcMain.handle('print', () => mainWindow && mainWindow.webContents.print({ print
 // ------------------------------------------------------------------ app lifecycle
 app.on('open-file', (e, p) => { e.preventDefault(); openPath(p); });
 
-const DISCLAIMER = 'TabMaster5150 è un tributo a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari.';
+const DISCLAIMER_IT = 'TabMaster5150 è un tributo a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari.';
 
 app.whenReady().then(() => {
   app.setAboutPanelOptions({
     applicationName: 'TabMaster5150',
     applicationVersion: app.getVersion(),
-    credits: 'Lettore di tablature e spartiti per chitarra.\nRendering e riproduzione: alphaTab (MPL-2.0), font Bravura (OFL), suoni Sonivox.\n\n' + DISCLAIMER,
+    credits: ['Lettore di tablature e spartiti per chitarra.', 'Rendering e riproduzione: alphaTab (MPL-2.0), font Bravura (OFL), suoni Sonivox.', 'Software libero con licenza GPL-3.0.', '', DISCLAIMER_IT]
+      .map((l) => (settings.getSettings().lang === 'en' ? require('../renderer/i18n-en.json').strings[l] || l : l)).join('\n'),
   });
   if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(path.join(ROOT, 'build', 'icon.png'));
   registerProtocol();

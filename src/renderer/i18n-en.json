@@ -312,7 +312,15 @@
   "Strumenti sviluppatore": "Developer Tools",
   "Allenamento orecchio…": "Ear Training…",
   "Quiz sul manico…": "Fretboard Quiz…",
-  "Copio libreria e file in iCloud Drive… può richiedere qualche minuto.": "Copying library and files to iCloud Drive… this may take a few minutes."
+  "Copio libreria e file in iCloud Drive… può richiedere qualche minuto.": "Copying library and files to iCloud Drive… this may take a few minutes.",
+  "Convertito da MIDI: ritmo quantizzato a 1/16, batteria su pentagramma normale.": "Converted from MIDI: rhythm quantised to 1/16, drums on a normal staff.",
+  "Tab di testo convertita: il ritmo è stimato dalla spaziatura, controlla il testo originale.": "Text tab converted: the rhythm is estimated from the spacing, check the original text.",
+  "Lettore di tablature e spartiti per chitarra.": "Guitar tab and sheet music reader.",
+  "Rendering e riproduzione: alphaTab (MPL-2.0), font Bravura (OFL), suoni Sonivox.": "Rendering and playback: alphaTab (MPL-2.0), Bravura font (OFL), Sonivox sounds.",
+  "Software libero con licenza GPL-3.0.": "Free software under the GPL-3.0 licence.",
+  "Funzione in": "Function in",
+  "Sul manico": "On the fretboard",
+  "Capotasto consigliato:": "Suggested capo:"
  },
  "patterns": [
   [
@@ -426,6 +434,10 @@
   [
    "Carico i suoni… (\\d+)%",
    "Loading sounds… $1%"
+  ],
+  [
+   "\\. Suoni forme aperte: (.*)",
+   ". Open shapes: $1"
   ]
  ]
 }

@@ -18,12 +18,12 @@ TAP_DIR=${TAP_DIR:-}
 if [[ -z "$TAP_DIR" ]]; then
   for d in ../homebrew-tap "$HOME/homebrew-tap"; do [[ -d "$d/Casks" ]] && TAP_DIR=$d && break; done
 fi
-[[ -n "$TAP_DIR" ]] || { echo "homebrew-tap non trovato: imposta TAP_DIR"; exit 1; }
+[[ -n "$TAP_DIR" ]] || { echo "homebrew-tap not found: set TAP_DIR"; exit 1; }
 
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  echo "La release $TAG esiste già: aumenta \"version\" in package.json."; exit 1
+  echo "Release $TAG already exists: bump \"version\" in package.json."; exit 1
 fi
-[[ -z "$(git status --porcelain)" ]] || { echo "Ci sono modifiche non salvate in git: fai prima un commit."; exit 1; }
+[[ -z "$(git status --porcelain)" ]] || { echo "There are uncommitted changes in git: commit them first."; exit 1; }
 
 echo "==> Test"
 npm ci
@@ -81,4 +81,4 @@ MD
   git commit -m "Update TabMaster5150 to $VERSION"
   git push
 )
-echo "Fatto: brew update && brew upgrade --cask tabmaster5150  (prima volta: brew install --cask massan71/tap/tabmaster5150)"
+echo "Done: brew update && brew upgrade --cask tabmaster5150  (first time: brew install --cask massan71/tap/tabmaster5150)"

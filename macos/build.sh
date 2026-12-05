@@ -55,10 +55,10 @@ cp build/icon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 if [[ $SIGN == 1 ]]; then
-  echo "==> Firma ad-hoc"
+  echo "==> Ad-hoc signature"
   xattr -cr "$APP"
   codesign --force --deep --sign - "$APP"
   xattr -cr "$APP"  # synced folders (iCloud) may re-add Finder info
   codesign --verify --deep --strict "$APP"
 fi
-echo "Pronto: $APP"
+echo "Ready: $APP"

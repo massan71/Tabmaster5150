@@ -13,14 +13,14 @@ const { analyse } = require('../src/main/detect.js');
 const S = fileURLToPath(new URL('../samples/', import.meta.url));
 
 test('MIDI converts to a playable alphaTab score', () => {
-  const s = at.importer.ScoreLoader.loadAlphaTex(midiToAlphaTex(fs.readFileSync(S + 'esempio.mid'), 'x'));
+  const s = at.importer.ScoreLoader.loadAlphaTex(midiToAlphaTex(fs.readFileSync(S + 'sample.mid'), 'x'));
   assert.equal(s.tracks.length, 2);
   const first = s.tracks[0].staves[0].bars[0].voices[0].beats.map((b) => b.notes[0].realValue);
   assert.deepEqual(first, [60, 64, 67, 72, 67, 64, 60, 55]);
 });
 
 test('ASCII tab converts with standard tuning', () => {
-  const tex = asciiTabToAlphaTex(fs.readFileSync(S + 'esempio-tab.txt', 'utf8'));
+  const tex = asciiTabToAlphaTex(fs.readFileSync(S + 'sample-tab.txt', 'utf8'));
   const s = at.importer.ScoreLoader.loadAlphaTex(tex);
   assert.equal(s.masterBars.length, 4);
   assert.equal(s.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].realValue, 48); // C on A string fret 3
@@ -31,10 +31,10 @@ test('plain text without tab stays text', () => {
 });
 
 test('format detection', () => {
-  assert.equal(analyse('a.gp', fs.readFileSync(S + 'esempio.gp')).kind, 'score');
-  assert.equal(analyse('a.musicxml', fs.readFileSync(S + 'esempio.musicxml')).kind, 'score');
-  assert.equal(analyse('a.cho', fs.readFileSync(S + 'esempio.cho')).kind, 'chordpro');
-  assert.equal(analyse('a.mid', fs.readFileSync(S + 'esempio.mid')).kind, 'tex');
+  assert.equal(analyse('a.gp', fs.readFileSync(S + 'sample.gp')).kind, 'score');
+  assert.equal(analyse('a.musicxml', fs.readFileSync(S + 'sample.musicxml')).kind, 'score');
+  assert.equal(analyse('a.cho', fs.readFileSync(S + 'sample.cho')).kind, 'chordpro');
+  assert.equal(analyse('a.mid', fs.readFileSync(S + 'sample.mid')).kind, 'tex');
   assert.equal(analyse('a.ptb', Buffer.from('x')).kind, 'unsupported');
   assert.equal(analyse('a.pdf', Buffer.from('%PDF-1.4')).kind, 'pdf');
 });

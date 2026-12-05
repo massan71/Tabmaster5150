@@ -1,87 +1,107 @@
 # TabMaster5150
 
-Lettore di tablature e spartiti per chitarra: app nativa per macOS 14 Sonoma o successivo (Apple Silicon e Intel).
+**English** · [Italiano](README.it.md)
 
-> **Tributo.** TabMaster5150 è un omaggio a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari. L'icona è un disegno originale a strisce, non una riproduzione di grafiche registrate.
+A guitar tab and sheet music reader for macOS. It opens Guitar Pro, MusicXML, MIDI, ASCII tabs, ChordPro and PDF files, plays them back, explains the theory behind what you select (in English and Italian notation) and helps you practise. Native app for macOS 14 Sonoma or later, on Apple silicon and Intel.
 
-## Formati
+![Score with the Explain panel](docs/screenshots/score.png)
 
-| Formato | Estensioni | Come viene letto |
-|---|---|---|
-| Guitar Pro 3, 4, 5, 6, 7, 8 | .gp3 .gp4 .gp5 .gpx .gp | nativo (alphaTab), con riproduzione |
-| MusicXML | .xml .musicxml .mxl | nativo, con riproduzione |
-| Capella, alphaTex | .capx .atex | nativo |
-| MIDI | .mid .midi .kar | convertito in spartito + tab (ritmo quantizzato a 1/16; chitarra e basso anche in tab) |
-| Tab di testo ASCII | .txt .tab | convertita in tab (ritmo stimato dalla spaziatura) + testo originale |
-| ChordPro / accordi sopra il testo | .cho .chopro .crd | impaginato, accordi cliccabili |
-| PDF, immagini | .pdf .png .jpg … | visualizzati |
-| PowerTab, TuxGuitar, TablEdit, MuseScore, Sibelius, Finale, ABC | .ptb .tg .tef .mscz … | non leggibili: l'app spiega come convertirli (TuxGuitar → .gp5, MuseScore → MusicXML) |
+> **Tribute.** TabMaster5150 is a homage to Eddie Van Halen. It is not affiliated with, sponsored or endorsed by Fender, EVH or the Eddie Van Halen estate. All trademarks belong to their owners. The icon is an original striped design, not a copy of any registered artwork.
 
-## Funzioni
-
-- Riproduzione con suoni di chitarra, velocità 25–150%, metronomo, conteggio iniziale, loop della selezione.
-- **Mixer** (🎛, ⌥⌘M): per ogni strumento muto (M), solo (S) e volume, per esempio per suonare sopra al brano togliendo la chitarra.
-- Scelta traccia, vista spartito/tab, impaginazione a pagina o orizzontale, zoom, stampa.
-- **Spiega** (⌘E): clicca una nota o trascina sulle battute. Mostra accordo, rivolto, formula, scala compatibile, tonalità del brano e funzione armonica (I, IV, V…) in **notazione italiana e inglese** (Do = C). Funziona offline.
-- **Chiedi all'AI**: spiegazione più ricca, a scelta in Impostazioni (⌘,):
-  - **Claude** (`claude-opus-5-5`, con ricerca web): serve una chiave API Claude, salvata nel Portachiavi.
-  - **Ollama**: un modello sul tuo Mac (`http://localhost:11434`, es. `ollama pull gpt-oss:20b`) oppure Ollama Cloud (`https://ollama.com` con chiave API). Con la chiave di ollama.com le risposte usano anche la ricerca web di Ollama.
-- **Lingua**: interfaccia, menu e risposte dell'AI in italiano o inglese (Impostazioni › Lingua).
-- **iCloud** (Impostazioni): libreria, preferiti, scalette e diario salvati in iCloud Drive › TabMaster5150, con backup automatico e la stessa libreria su tutti i tuoi Mac. I file aperti vengono copiati nella cartella Brani lì dentro. Le chiavi API restano solo nel Portachiavi di ogni Mac.
-- **Manico**: nel pannello Spiega l'accordo o la scala selezionati compaiono sul manico (arancio = come è suonato, rosso = fondamentale). Opzione **Mancino**.
-- **Trasponi / Capotasto / Accordatura**: trasposizione a semitoni, capotasto 1°–9°, accordature Drop D, Mi♭, Re, Drop C, Drop D♭, Open G, Open D, DADGAD. Le tab vengono riditeggiate mantenendo il suono. Il pannello Spiega suggerisce il capotasto che permette di usare forme aperte.
-- **Loop A-B**: clicca una nota e premi A, poi clicca un'altra nota e premi B.
-- **Libreria** (⌘L): ogni file aperto entra in libreria. Puoi aggiungere intere cartelle, segnare i preferiti (☆) e creare scalette.
-- **Modalità palco** (⇧⌘P): schermo intero e scorrimento automatico a velocità regolabile. Con le scalette, ←/→ passano al brano precedente o successivo. PagGiù/PagSu (anche da pedaliera Bluetooth) scorrono di una schermata, Esc esce.
-- **Accordatore** (⌘T): usa il microfono del Mac, con La di riferimento regolabile e corde dell'accordatura scelta.
-- **Cerca online** (⇧⌘F): Songsterr, Ultimate Guitar, MuseScore, IMSLP e ricerche web per Guitar Pro, PDF, MIDI e accordi. I file scaricati finiscono in `Download/TabMaster5150` e si aprono da soli. "Trova con AI" propone link con la ricerca web.
-
-- **Esercizi** (🎯):
-  - **Allenatore di velocità**: loop della selezione che parte lento e accelera di qualche percento ogni N giri fino all'obiettivo.
-  - **Base di accompagnamento** (⌘B): batteria, basso e tastiera generati dagli accordi del brano (rock, ballata, shuffle), da rallentare e mettere in loop.
-  - **Orecchio**: riconosci intervalli e tipi di accordo, tre livelli.
-  - **Quiz sul manico**: indovina la nota sul punto evidenziato (rispetta accordatura e mancino).
-  - **Diario di pratica** (⌘D): tempo di studio per giorno e per brano e velocità massima raggiunta, registrati da soli.
-- **Esporta** Guitar Pro (⇧⌘E) dopo trasposizione o cambio accordatura, e PDF dalla finestra di stampa (⌘P).
-- **Brani simili** (nel pannello Spiega): l'AI stima genere e stile del brano aperto e propone 8 brani da studiare con link alle tab.
-
-## Installazione con Homebrew
+## Install
 
 ```bash
 brew install --cask massan71/tap/tabmaster5150
 ```
 
-Aggiorna con `brew upgrade --cask tabmaster5150`, rimuovi con `brew uninstall --cask tabmaster5150` (`--zap` toglie anche libreria, diario e impostazioni). L'app non ha un Developer ID Apple: dopo l'installazione il cask la firma localmente (ad-hoc) sul tuo Mac e toglie la quarantena.
+Update with `brew upgrade --cask tabmaster5150` and remove with `brew uninstall --cask tabmaster5150` (`--zap` also removes the library, practice diary and settings).
 
-## Pubblicare una nuova versione
+The app has no Apple Developer ID and is not notarized: after installing, the cask signs it locally on your Mac (ad-hoc) and removes the quarantine flag, so macOS opens it normally. You can also download the zip from [Releases](https://github.com/massan71/Tabmaster5150/releases).
 
-1. Aumenta `version` in `package.json` e fai commit.
-2. Sul Mac, con `gh` collegato e `homebrew-tap` clonato accanto a questo repository (o in `~/homebrew-tap`): `./scripts/release.sh`
-   Lo script esegue i test, compila l'app Swift universale (`macos/build.sh`), la firma ad-hoc, pubblica la release GitHub e aggiorna `Casks/tabmaster5150.rb` nel tap.
+## Formats
 
-## Sviluppo
+| Format | Extensions | How it is read |
+|---|---|---|
+| Guitar Pro 3, 4, 5, 6, 7, 8 | .gp3 .gp4 .gp5 .gpx .gp | natively (alphaTab), with playback |
+| MusicXML | .xml .musicxml .mxl | natively, with playback |
+| Capella, alphaTex | .capx .atex | natively |
+| MIDI | .mid .midi .kar | converted to score + tab (rhythm quantised to 1/16; guitar and bass also as tab) |
+| ASCII text tabs | .txt .tab | converted to tab (rhythm estimated from spacing) + original text |
+| ChordPro / chords over lyrics | .cho .chopro .crd | laid out, chords clickable |
+| PDF, images | .pdf .png .jpg … | displayed |
+| PowerTab, TuxGuitar, TablEdit, MuseScore, Sibelius, Finale, ABC | .ptb .tg .tef .mscz … | not readable: the app explains how to convert them (TuxGuitar → .gp5, MuseScore → MusicXML) |
 
-App nativa (Swift, AppKit + WKWebView con alphaTab), serve Xcode o i Command Line Tools:
+## Features
+
+**Reading and playback**
+- Playback with guitar sounds, speed 25–150%, metronome, count-in, loop of the selection, A-B loop.
+- **Mixer** (🎛, ⌥⌘M): mute, solo and volume for every instrument, e.g. to play along with the guitar muted.
+- Track choice, score/tab view, page or horizontal layout, zoom, print and PDF.
+- **Transpose / Capo / Tuning**: transpose by semitones, capo 1–9, Drop D, Eb, D, Drop C, Drop Db, Open G, Open D, DADGAD. Tabs are re-fingered keeping the same sound; the app suggests a capo that lets you use open shapes.
+- **Export** to Guitar Pro (⇧⌘E) after transposing or retuning.
+
+**Theory**
+- **Explain** (⌘E): click a note or drag over bars to see the chord, inversion, formula, matching scales, key of the song and harmonic function (I, IV, V…), in **English and Italian notation** (C = Do). Works offline.
+- **Fretboard** diagrams of the selected chord or scale (orange = as played, red = root), with a **left-handed** option.
+- **Ask the AI** for a richer explanation, with the provider you choose in Settings (⌘,):
+  - **Claude** (`claude-opus-5-5`, with web search), using your Claude API key, kept in the macOS Keychain;
+  - **Ollama**, a model on your Mac (`http://localhost:11434`, e.g. `ollama pull gpt-oss:20b`) or Ollama Cloud (`https://ollama.com` with an API key). With an ollama.com key, answers also use Ollama web search.
+- **Similar songs**: the AI estimates the genre and style of the open song and suggests 8 songs to learn, with links to the tabs.
+
+**Practice** (🎯)
+
+![Practice tools](docs/screenshots/practice.png)
+
+- **Speed trainer**: loops the selection, starting slow and speeding up every few loops until your target.
+- **Backing track** (⌘B): drums, bass and keys generated from the song's chords (rock, ballad, shuffle).
+- **Ear training**: intervals and chord types, three levels.
+- **Fretboard quiz**: name the highlighted note (follows your tuning and left-handed setting).
+- **Practice diary** (⌘D): time per day and per song and top speed, recorded automatically.
+- **Tuner** (⌘T) using the Mac's microphone, with adjustable reference A.
+
+**Library and stage**
+- **Library** (⌘L): every file you open is added; add whole folders, mark favourites and build setlists.
+- **Stage mode** (⇧⌘P): full screen with auto-scroll. With setlists, ←/→ move to the previous/next song; Page Down/Up (also from a Bluetooth pedal) scroll one screen.
+- **iCloud** (Settings): library, favourites, setlists and diary are kept in iCloud Drive › TabMaster5150, as a backup and to share the same library across your Macs. Opened files are copied there too. API keys stay in each Mac's Keychain.
+- **Search online** (⇧⌘F): Songsterr, Ultimate Guitar, MuseScore, IMSLP and web searches for Guitar Pro, PDF, MIDI and chords; downloads open automatically.
+- **Language**: interface, menus and AI answers in English or Italian (Settings › Language).
+
+| ChordPro with chord explanations | Fretboard quiz |
+|---|---|
+| ![ChordPro](docs/screenshots/chordpro.png) | ![Fretboard quiz](docs/screenshots/fretquiz.png) |
+
+## Development
+
+The native app is Swift (AppKit + WKWebView hosting alphaTab). You need Xcode or the Command Line Tools and Node.js:
 
 ```bash
-macos/build.sh                # crea macos/build/TabMaster5150.app (universale, firmata ad-hoc)
-macos/build.sh --arm64-only   # più veloce, solo Apple Silicon
+npm ci
+macos/build.sh                # builds macos/build/TabMaster5150.app (universal, ad-hoc signed)
+macos/build.sh --arm64-only   # faster, Apple silicon only
 open macos/build/TabMaster5150.app
 ```
 
-L'interfaccia (spartito, teoria, esercizi) è in `src/renderer` ed è condivisa con la versione Electron, che resta utile per sviluppare e provare da Linux:
+The interface (score, theory, practice tools) lives in `src/renderer` and is shared with an Electron build, handy for developing and testing on Linux:
 
 ```bash
-npm install
-npm start           # avvia la versione Electron
-npm test            # test di convertitori, teoria, trasposizione, accordatore
-npm run dist:mac    # crea dist/mac-arm64/TabMaster5150.app
-node scripts/make-samples.mjs   # rigenera i file di esempio in samples/
+npm start                       # run the Electron build
+npm test                        # converters, theory, transposition, tuner, practice tools
+node scripts/make-samples.mjs   # regenerate the sample files in samples/
 ```
 
-Stack: Swift 5 / AppKit + WKWebView (app nativa), Electron 45 (versione di sviluppo), alphaTab 1.9 (rendering e sintetizzatore), @tonejs/midi, @anthropic-ai/sdk.
-Struttura: `macos/Sources` (app Swift: finestre, menu, libreria, Portachiavi, AI, ricerca, accordatore), `src/main` (Electron), `src/shared` (riconoscimento formati, MIDI e ASCII → alphaTex), `src/renderer` (interfaccia, teoria musicale, ChordPro, finestra di ricerca).
+Layout:
+- `macos/Sources`: Swift app (windows, menus, library, iCloud, Keychain, AI clients, search, tuner).
+- `src/renderer`: web UI, music theory, ChordPro, practice tools; `i18n-en.json` holds the English UI strings (the source strings are Italian).
+- `src/shared`: format detection, MIDI and ASCII tab → alphaTex converters, AI prompts (`prompts.json`, English and Italian).
+- `src/main`: Electron main process.
 
-## Licenze di terze parti
+### Releasing
 
-alphaTab (MPL-2.0), font Bravura (SIL OFL), soundfont Sonivox (Apache-2.0), @tonejs/midi (MIT), Anthropic SDK (MIT).
+1. Bump `version` in `package.json` and commit.
+2. On a Mac with `gh` signed in and [homebrew-tap](https://github.com/massan71/homebrew-tap) checked out next to this repository (or in `~/homebrew-tap`), run `./scripts/release.sh`. It runs the tests, builds the universal app, signs it ad-hoc, publishes the GitHub release and updates `Casks/tabmaster5150.rb` in the tap.
+
+## License
+
+TabMaster5150 is free software under the [GNU General Public License v3.0](LICENSE).
+
+Third-party components: alphaTab (MPL-2.0), Bravura font (SIL OFL), Sonivox soundfont (Apache-2.0), @tonejs/midi (MIT), Anthropic SDK (MIT).

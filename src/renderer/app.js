@@ -632,7 +632,7 @@ function capoHTML() {
   const sug = suggestCapo(chords);
   if (!sug || sug.capo === 0 || sug.openRatio <= sug.baseRatio) return '';
   const shapes = sug.shapes.slice(0, 8).map((x) => fmt(theory.toItalian(x.shape.replace(/m.*$|7.*$|sus.*$|add.*$|5$/, '')) + x.shape.replace(/^[A-G][#b]?/, '').replace('maj7', '7+'), x.shape)).join(', ');
-  return `<div class="capo-box">🎸 Capotasto consigliato: <b>${sug.capo}° tasto</b>. Suoni forme aperte: ${shapes}.
+  return `<div class="capo-box">🎸 Capotasto consigliato: <b>${sug.capo}° tasto</b>. <span>Suoni forme aperte:</span> ${shapes}.
     ${sug.capo !== capo ? `<br><button id="btn-apply-capo" data-capo="${sug.capo}">Applica capotasto ${sug.capo}°</button>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => {
