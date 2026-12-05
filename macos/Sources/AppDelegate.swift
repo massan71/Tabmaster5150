@@ -11,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        // Another Mac may have changed the library through iCloud.
+        if Store.shared.reloadIfChanged() { AppModel.shared.web.call("window.__tmNative && window.__tmNative.libraryChanged()", [:]) }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { AppModel.shared.open(url) }
     }

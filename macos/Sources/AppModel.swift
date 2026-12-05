@@ -5,7 +5,7 @@ import WebKit
 @MainActor
 final class AppModel: NSObject, NSWindowDelegate {
     static let shared = AppModel()
-    static let disclaimer = "TabMaster5150 è un tributo a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari."
+    static var disclaimer: String { L.t("TabMaster5150 è un tributo a Eddie Van Halen. Non è affiliato, sponsorizzato o approvato da Fender, EVH o dagli eredi di Eddie Van Halen. Tutti i marchi appartengono ai rispettivi proprietari.") }
 
     let web = WebController()
     private(set) var window: NSWindow!
@@ -40,7 +40,7 @@ final class AppModel: NSObject, NSWindowDelegate {
     // MARK: opening files
     func showOpenPanel() {
         let panel = NSOpenPanel()
-        panel.title = "Apri spartito o tablatura"
+        panel.title = L.t("Apri spartito o tablatura")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -51,11 +51,12 @@ final class AppModel: NSObject, NSWindowDelegate {
 
     func open(_ url: URL) {
         showMainWindow()
-        let path = url.standardizedFileURL.path
+        Store.shared.ensureDownloaded(url.standardizedFileURL)
+        let path = Store.shared.pathForOpening(url.standardizedFileURL.path)
         guard FileManager.default.isReadableFile(atPath: path) else {
             let alert = NSAlert()
-            alert.messageText = "Impossibile aprire “\(url.lastPathComponent)”"
-            alert.informativeText = "Il file non esiste più o non è leggibile."
+            alert.messageText = L.t("Impossibile aprire") + " “\(url.lastPathComponent)”"
+            alert.informativeText = L.t("Il file non esiste più o non è leggibile.")
             alert.beginSheetModal(for: window)
             return
         }
@@ -94,7 +95,7 @@ final class AppModel: NSObject, NSWindowDelegate {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
-        panel.title = kind.isEmpty ? "Esporta" : "Esporta \(kind)"
+        panel.title = kind.isEmpty ? L.t("Esporta") : L.t("Esporta") + " \(kind)"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         do {
             try data.write(to: url, options: .atomic)
@@ -116,7 +117,7 @@ final class AppModel: NSObject, NSWindowDelegate {
         model.query = query
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 850),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        w.title = "Cerca spartiti online"
+        w.title = L.t("Cerca spartiti online")
         w.contentViewController = NSHostingController(rootView: SearchView(model: model))
         w.setContentSize(NSSize(width: 1200, height: 850))
         w.isReleasedWhenClosed = false
@@ -132,7 +133,7 @@ final class AppModel: NSObject, NSWindowDelegate {
         let engine = TunerEngine()
         let w = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 380),
                         styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
-        w.title = "Accordatore"
+        w.title = L.t("Accordatore")
         w.contentViewController = NSHostingController(rootView: TunerView(engine: engine, tuning: tuning, notation: notation))
         w.isReleasedWhenClosed = false
         w.center()

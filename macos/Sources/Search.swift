@@ -7,20 +7,20 @@ import WebKit
 @MainActor
 final class SearchModel: NSObject, ObservableObject, WKNavigationDelegate, WKDownloadDelegate, WKUIDelegate {
     struct Site: Identifiable { let id: Int; let name: String; let desc: String; let url: String }
-    static let sites: [Site] = [
-        Site(id: 0, name: "Songsterr", desc: "tab interattive", url: "https://www.songsterr.com/?pattern={q}"),
-        Site(id: 1, name: "Ultimate Guitar", desc: "tab, accordi, Guitar Pro", url: "https://www.ultimate-guitar.com/search.php?search_type=title&value={q}"),
-        Site(id: 2, name: "MuseScore", desc: "spartiti, MusicXML", url: "https://musescore.com/sheetmusic?text={q}"),
-        Site(id: 3, name: "IMSLP", desc: "classica, pubblico dominio", url: "https://imslp.org/index.php?title=Special:Search&search={q}"),
+    static var sites: [Site] { [
+        Site(id: 0, name: "Songsterr", desc: L.t("tab interattive"), url: "https://www.songsterr.com/?pattern={q}"),
+        Site(id: 1, name: "Ultimate Guitar", desc: L.t("tab, accordi, Guitar Pro"), url: "https://www.ultimate-guitar.com/search.php?search_type=title&value={q}"),
+        Site(id: 2, name: "MuseScore", desc: L.t("spartiti, MusicXML"), url: "https://musescore.com/sheetmusic?text={q}"),
+        Site(id: 3, name: "IMSLP", desc: L.t("classica, pubblico dominio"), url: "https://imslp.org/index.php?title=Special:Search&search={q}"),
         Site(id: 4, name: "Guitar Pro (web)", desc: "file .gp/.gp5", url: "https://duckduckgo.com/?q={q}+guitar+pro+tab+gp5+OR+gpx+OR+gp"),
-        Site(id: 5, name: "PDF spartiti", desc: "spartiti PDF", url: "https://duckduckgo.com/?q={q}+spartito+OR+sheet+music+filetype%3Apdf"),
-        Site(id: 6, name: "MIDI", desc: "file MIDI", url: "https://duckduckgo.com/?q={q}+midi+file+download"),
-        Site(id: 7, name: "Accordi", desc: "accordi e testo", url: "https://duckduckgo.com/?q={q}+accordi+chitarra"),
-    ]
+        Site(id: 5, name: L.t("PDF spartiti"), desc: L.t("spartiti PDF"), url: "https://duckduckgo.com/?q={q}+spartito+OR+sheet+music+filetype%3Apdf"),
+        Site(id: 6, name: "MIDI", desc: L.t("file MIDI"), url: "https://duckduckgo.com/?q={q}+midi+file+download"),
+        Site(id: 7, name: L.t("Accordi"), desc: L.t("accordi e testo"), url: "https://duckduckgo.com/?q={q}+" + (L.isEnglish ? "guitar+chords" : "accordi+chitarra")),
+    ] }
 
     @Published var query = ""
     @Published var site = UserDefaults.standard.integer(forKey: "searchSite")
-    @Published var status = "I file scaricati (Guitar Pro, MusicXML, MIDI, PDF…) si aprono in TabMaster5150 e restano in Download/TabMaster5150."
+    @Published var status = L.t("I file scaricati (Guitar Pro, MusicXML, MIDI, PDF…) si aprono in TabMaster5150 e restano in Download/TabMaster5150.")
     @Published var aiText: AttributedString?
     @Published var aiBusy = false
     @Published var canGoBack = false
@@ -54,15 +54,11 @@ final class SearchModel: NSObject, ObservableObject, WKNavigationDelegate, WKDow
     func askAI() {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
-        guard let key = Keychain.get(), !key.isEmpty else {
-            aiText = AttributedString("Aggiungi la tua chiave API Claude in Impostazioni (⌘,) nella finestra principale.")
-            return
-        }
         aiBusy = true
-        aiText = AttributedString("Cerco sul web con l'AI…")
+        aiText = AttributedString(L.t("Cerco sul web con l'AI…"))
         Task { @MainActor in
             do {
-                let md = try await ClaudeAPI.findScores(key: key, query: q)
+                let md = try await AI.findScores(query: q)
                 self.aiText = (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(md)
             } catch {
                 self.aiText = AttributedString(error.localizedDescription)
@@ -78,7 +74,7 @@ final class SearchModel: NSObject, ObservableObject, WKNavigationDelegate, WKDow
         if let u = webView.url { status = u.absoluteString }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        status = "Errore di caricamento: \(error.localizedDescription)"
+        status = L.t("Errore di caricamento") + ": \(error.localizedDescription)"
     }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // target=_blank: open in the same view
@@ -112,20 +108,20 @@ final class SearchModel: NSObject, ObservableObject, WKNavigationDelegate, WKDow
             i += 1
         }
         destinations[ObjectIdentifier(download)] = target
-        status = "Scarico \(target.lastPathComponent)…"
+        status = L.t("Scarico") + " \(target.lastPathComponent)…"
         completionHandler(target)
     }
     func downloadDidFinish(_ download: WKDownload) {
         guard let url = destinations.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        status = "Scaricato \(url.lastPathComponent)"
+        status = L.t("Scaricato") + " \(url.lastPathComponent)"
         if Store.supportedExtensions.contains(url.pathExtension.lowercased()) {
             AppModel.shared.open(url)
-            status += ": aperto in TabMaster5150."
+            status += ": " + L.t("aperto in TabMaster5150.")
         }
     }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         destinations.removeValue(forKey: ObjectIdentifier(download))
-        status = "Download non riuscito: \(error.localizedDescription)"
+        status = L.t("Download non riuscito") + ": \(error.localizedDescription)"
     }
 }
 
@@ -143,13 +139,13 @@ struct SearchView: View {
             HStack(spacing: 8) {
                 Button { model.webView.goBack() } label: { Image(systemName: "chevron.left") }.disabled(!model.canGoBack)
                 Button { model.webView.goForward() } label: { Image(systemName: "chevron.right") }.disabled(!model.canGoForward)
-                TextField("Titolo e artista, es. Eruption Van Halen", text: $model.query)
+                TextField(L.t("Titolo e artista, es. Eruption Van Halen"), text: $model.query)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { model.search() }
-                Button("Cerca") { model.search() }.keyboardShortcut(.defaultAction)
-                Button { model.askAI() } label: { Label("Trova con AI", systemImage: "sparkles") }.disabled(model.aiBusy)
+                Button(L.t("Cerca")) { model.search() }.keyboardShortcut(.defaultAction)
+                Button { model.askAI() } label: { Label(L.t("Trova con AI"), systemImage: "sparkles") }.disabled(model.aiBusy)
                 Button { if let u = model.webView.url { NSWorkspace.shared.open(u) } } label: { Image(systemName: "safari") }
-                    .help("Apri nel browser")
+                    .help(L.t("Apri nel browser"))
             }
             .padding(10)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -171,7 +167,7 @@ struct SearchView: View {
                     Divider()
                     VStack(alignment: .leading) {
                         HStack {
-                            Label("Risultati AI", systemImage: "sparkles").font(.headline)
+                            Label(L.t("Risultati AI"), systemImage: "sparkles").font(.headline)
                             Spacer()
                             Button { model.aiText = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
                         }

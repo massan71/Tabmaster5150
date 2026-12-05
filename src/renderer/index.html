@@ -143,14 +143,40 @@
 <dialog id="settings">
   <form method="dialog">
     <h2>Impostazioni</h2>
-    <p>Per le spiegazioni con l'AI e la ricerca intelligente serve una chiave API Claude
-      (creala su <a href="#" data-url="https://platform.claude.com/settings/keys">platform.claude.com</a>). Viene salvata cifrata nel Portachiavi del Mac.
-      La teoria di base (accordi, scale, tonalità) funziona anche senza chiave.</p>
-    <input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off">
-    <p id="key-status" class="hint"></p>
+    <fieldset>
+      <legend>Lingua</legend>
+      <select id="set-lang"><option value="it">Italiano</option><option value="en">English</option></select>
+    </fieldset>
+    <fieldset>
+      <legend>Intelligenza artificiale</legend>
+      <p class="hint">La teoria di base (accordi, scale, tonalità) funziona anche senza AI.</p>
+      <label class="radio"><input type="radio" name="provider" value="claude"> Claude (Anthropic), con ricerca web</label>
+      <label class="radio"><input type="radio" name="provider" value="ollama"> Ollama (sul tuo Mac o Ollama Cloud)</label>
+      <div id="set-claude">
+        <p class="hint">Serve una chiave API Claude: creala su <a href="#" data-url="https://platform.claude.com/settings/keys">platform.claude.com</a>.</p>
+        <input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off">
+        <p id="key-status" class="hint"></p>
+      </div>
+      <div id="set-ollama">
+        <label>Indirizzo del server Ollama <input id="ollama-url" placeholder="http://localhost:11434"></label>
+        <p class="hint">Sul Mac: installa Ollama da <a href="#" data-url="https://ollama.com/download">ollama.com</a> e scarica un modello (es. <code>ollama pull gpt-oss:20b</code>). Per Ollama Cloud usa https://ollama.com e una chiave API.</p>
+        <label>Modello <span class="row"><input id="ollama-model" list="ollama-models" placeholder="gpt-oss:20b"><button type="button" id="btn-ollama-models">Carica modelli</button></span></label>
+        <datalist id="ollama-models"></datalist>
+        <p id="ollama-status" class="hint"></p>
+        <label>Chiave API Ollama (facoltativa) <input id="ollama-key" type="password" autocomplete="off" placeholder="Solo per Ollama Cloud e ricerca web"></label>
+        <p id="ollama-key-status" class="hint"></p>
+        <p class="hint">Con la chiave di ollama.com le risposte usano anche la ricerca web di Ollama; senza, il modello risponde solo con ciò che sa.</p>
+      </div>
+    </fieldset>
+    <fieldset id="set-icloud-box">
+      <legend>iCloud</legend>
+      <label class="radio"><input type="checkbox" id="set-icloud"> Salva libreria, scalette, preferiti e diario su iCloud Drive</label>
+      <p id="icloud-status" class="hint">Backup automatico e stessa libreria su tutti i tuoi Mac. I file che apri vengono copiati in iCloud Drive › TabMaster5150.</p>
+    </fieldset>
+    <p id="settings-error" class="hint error"></p>
     <menu>
       <button value="cancel">Annulla</button>
-      <button id="btn-clear-key" value="clear">Rimuovi chiave</button>
+      <button id="btn-clear-key" value="clear" type="button">Rimuovi chiavi</button>
       <button id="btn-save-key" value="save">Salva</button>
     </menu>
   </form>

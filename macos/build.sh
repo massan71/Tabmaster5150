@@ -24,9 +24,10 @@ echo "==> Web UI"
 rm -rf "$OUT"
 WEB="$APP/Contents/Resources/web"
 mkdir -p "$WEB/vendor/alphatab/soundfont"
-for f in index.html app.js style.css theory.js chordpro.js fretboard.js tools.js tuner.js practice.js native-bridge.js icon.png; do
+for f in index.html app.js style.css theory.js chordpro.js fretboard.js tools.js tuner.js practice.js i18n.js i18n-en.json native-bridge.js icon.png; do
   [[ -f "src/renderer/$f" ]] && cp "src/renderer/$f" "$WEB/"
 done
+cp src/shared/prompts.json "$WEB/"
 npx esbuild src/shared/web-entry.js --bundle --format=iife --platform=browser --target=safari17 --outfile="$WEB/vendor/tm-core.js" --log-level=warning
 AT=node_modules/@coderline/alphatab/dist
 cp "$AT/alphaTab.mjs" "$AT/alphaTab.core.mjs" "$AT/alphaTab.worker.mjs" "$AT/alphaTab.worklet.mjs" "$WEB/vendor/alphatab/"

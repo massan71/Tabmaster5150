@@ -1,53 +1,43 @@
 import Foundation
 
-/// Minimal Claude Messages API client (raw HTTP: there is no official Swift SDK).
+/// AI explanations: Claude Messages API (raw HTTP, there is no official Swift SDK) with
+/// web search, or Ollama (local server or Ollama Cloud) with Ollama web search when an
+/// ollama.com API key is set. Prompts and messages come from src/shared/prompts.json.
+enum AI {
+    static func explain(context: String, question: String) async throws -> String {
+        let text = L.p("explainUser", ["context": context]) + (question.isEmpty ? L.p("explainDefault") : L.p("explainQuestion", ["question": question]))
+        let title = firstMatch(#"(?m)^(?:Titolo|Title): (.+)$"#, in: context)
+        return try await ask("explain", text, search: title.map { "\($0) guitar chords key" })
+    }
+
+    static func findScores(query: String) async throws -> String {
+        try await ask("find", L.p("findUser", ["query": query]), search: "\(query) guitar pro tab sheet music")
+    }
+
+    static func similarSongs(context: String) async throws -> String {
+        let q = [firstMatch(#"(?m)^(?:Titolo|Title): (.+)$"#, in: context), firstMatch(#"(?m)^(?:Artista|Artist): (.+)$"#, in: context)]
+            .compactMap { $0 }.joined(separator: " ")
+        return try await ask("similar", L.p("similarUser", ["context": context]), search: q.isEmpty ? nil : "\(q) genre style similar songs")
+    }
+
+    private static func firstMatch(_ pattern: String, in s: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let r = Range(m.range(at: 1), in: s) else { return nil }
+        return String(s[r])
+    }
+
+    private static func ask(_ kind: String, _ user: String, search: String?) async throws -> String {
+        let system = L.p(kind)
+        if Prefs.provider == "ollama" { return try await Ollama.chat(system: system, user: user, search: search) }
+        guard let key = Keychain.get(), !key.isEmpty else { throw AppError(L.p("noKey")) }
+        return try await ClaudeAPI.ask(key: key, system: system, user: user)
+    }
+}
+
 enum ClaudeAPI {
     static let model = "claude-opus-5-5"
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-
-    struct APIError: LocalizedError {
-        let message: String
-        var errorDescription: String? { message }
-    }
-
-    static let explainSystem = """
-    Sei un insegnante di chitarra e teoria musicale. Rispondi in italiano, in modo chiaro e pratico.
-    Quando nomini note, accordi o tonalità usa SEMPRE entrambe le notazioni: italiana e inglese, ad esempio "La minore (A minor, Am)", "Do-Mi-Sol (C-E-G)".
-    Ti viene passata un'analisi automatica del frammento (note, accordo riconosciuto, tonalità stimata): verificala, correggila se serve, e spiega:
-    - cos'è (accordo, arpeggio, scala, riff, ecc.), in che tonalità e con quale funzione armonica;
-    - come si suona sulla chitarra se utile (diteggiatura, posizione);
-    - un consiglio di studio.
-    Puoi usare la ricerca web per informazioni sul brano o sull'autore, citando la fonte. Sii conciso: massimo circa 250 parole.
-    """
-
-    static let findSystem = """
-    Aiuti un chitarrista a trovare online spartiti, tablature o file (Guitar Pro, MusicXML, MIDI, PDF) di un brano.
-    Usa la ricerca web. Rispondi in italiano con un elenco di al massimo 8 risultati, ciascuno su una riga nel formato:
-    - [Titolo della pagina](URL) — sito, formato (es. Guitar Pro, PDF, tab testo), gratuito o a pagamento se si capisce.
-    Preferisci fonti legali e ufficiali (Songsterr, Ultimate Guitar, MuseScore, IMSLP per musica di pubblico dominio, siti degli editori). Non inventare URL: usa solo quelli trovati.
-    """
-
-    static let similarSystem = """
-    Sei un insegnante di chitarra. Dal brano aperto (titolo, artista, tonalità, tecniche e accordi che ti vengono passati) deduci genere, stile e livello di difficoltà.
-    Usa la ricerca web per confermare genere e stile se il brano è noto.
-    Rispondi in italiano: una riga con genere e stile stimati, poi un elenco di 8 brani simili da studiare alla chitarra, ciascuno nel formato:
-    - **Titolo** – Artista: perché è simile (stile, tecnica, difficoltà) · [tab su Songsterr](https://www.songsterr.com/?pattern=Titolo%20Artista)
-    Per il link usa sempre l'URL di ricerca di Songsterr con titolo e artista codificati, non inventare altri URL.
-    """
-
-    static func explain(key: String, context: String, question: String) async throws -> String {
-        let text = "Analisi automatica del frammento selezionato:\n\(context)\n\n" +
-            (question.isEmpty ? "Spiegami questo frammento." : "Domanda dell'utente: \(question)")
-        return try await ask(key: key, system: explainSystem, user: text)
-    }
-
-    static func findScores(key: String, query: String) async throws -> String {
-        try await ask(key: key, system: findSystem, user: "Trova spartiti o tablature per: \(query)")
-    }
-
-    static func similarSongs(key: String, context: String) async throws -> String {
-        try await ask(key: key, system: similarSystem, user: "Brano aperto:\n\(context)\n\nSuggeriscimi brani simili.")
-    }
 
     static func ask(key: String, system: String, user: String) async throws -> String {
         var messages: [[String: Any]] = [["role": "user", "content": user]]
@@ -76,25 +66,103 @@ enum ClaudeAPI {
             do {
                 (data, response) = try await URLSession.shared.data(for: req)
             } catch {
-                throw APIError(message: "Impossibile collegarsi al servizio AI. Controlla la connessione internet.")
+                throw AppError(L.p("offline"))
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             guard status == 200 else {
                 let msg = ((json["error"] as? [String: Any])?["message"] as? String) ?? "HTTP \(status)"
                 switch status {
-                case 401: throw APIError(message: "Chiave API non valida. Controllala in Impostazioni.")
-                case 429: throw APIError(message: "Troppe richieste: riprova tra poco.")
-                default: throw APIError(message: "Errore del servizio AI (\(status)): \(msg)")
+                case 401: throw AppError(L.p("badKey"))
+                case 429: throw AppError(L.p("rateLimit"))
+                default: throw AppError(L.p("serviceError", ["status": "\(status)", "message": msg]))
                 }
             }
             let content = json["content"] as? [[String: Any]] ?? []
             text = content.filter { ($0["type"] as? String) == "text" }.compactMap { $0["text"] as? String }.joined()
             let stop = json["stop_reason"] as? String ?? ""
-            if stop == "refusal" { return text + "\n\n(La richiesta non è stata elaborata dal modello.)" }
+            if stop == "refusal" { return text + "\n\n" + L.p("refused") }
             if stop != "pause_turn" { return text }
             messages.append(["role": "assistant", "content": content])
         }
         return text
+    }
+}
+
+/// Ollama native API: POST /api/chat, GET /api/tags; web search on ollama.com.
+enum Ollama {
+    static var baseURL: String {
+        var u = Prefs.ollamaURL.trimmingCharacters(in: .whitespaces)
+        if u.isEmpty { u = "http://localhost:11434" }
+        while u.hasSuffix("/") { u.removeLast() }
+        return u
+    }
+
+    private static func request(_ path: String, base: String = baseURL, key: String? = Keychain.get(Keychain.ollama),
+                                body: [String: Any]?, timeout: TimeInterval = 600) async throws -> [String: Any] {
+        guard let url = URL(string: base + path) else { throw AppError(L.p("ollamaOffline", ["url": base])) }
+        var req = URLRequest(url: url)
+        req.httpMethod = body == nil ? "GET" : "POST"
+        req.timeoutInterval = timeout
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        if let k = key, !k.isEmpty { req.setValue("Bearer \(k)", forHTTPHeaderField: "Authorization") }
+        if let b = body { req.httpBody = try JSONSerialization.data(withJSONObject: b) }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw AppError(L.p("ollamaOffline", ["url": base]))
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard (200..<300).contains(status) else {
+            let msg = json["error"] as? String ?? "HTTP \(status)"
+            switch status {
+            case 401, 403: throw AppError(L.p("badKey"))
+            case 404 where msg.lowercased().contains("model"): throw AppError(L.p("ollamaModelMissing", ["model": Prefs.ollamaModel]))
+            case 429: throw AppError(L.p("rateLimit"))
+            default: throw AppError(L.p("serviceError", ["status": "\(status)", "message": msg]))
+            }
+        }
+        return json
+    }
+
+    static func models(url: String?, key: String?) async throws -> [String] {
+        var base = (url ?? baseURL).trimmingCharacters(in: .whitespaces)
+        while base.hasSuffix("/") { base.removeLast() }
+        let k = (key?.isEmpty == false) ? key : Keychain.get(Keychain.ollama)
+        let json = try await request("/api/tags", base: base.isEmpty ? baseURL : base, key: k, body: nil, timeout: 20)
+        let list = json["models"] as? [[String: Any]] ?? []
+        return list.compactMap { ($0["name"] as? String) ?? ($0["model"] as? String) }.sorted()
+    }
+
+    /// Ollama web search (needs an ollama.com API key); "" when not available.
+    static func webSearch(_ query: String) async -> String {
+        guard let key = Keychain.get(Keychain.ollama), !key.isEmpty,
+              let json = try? await request("/api/web_search", base: "https://ollama.com", key: key,
+                                            body: ["query": query, "max_results": 6], timeout: 30) else { return "" }
+        let results = json["results"] as? [[String: Any]] ?? []
+        let lines = results.map { r -> String in
+            let content = (r["content"] as? String ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return "- \(r["title"] as? String ?? "") (\(r["url"] as? String ?? "")): \(content.prefix(600))"
+        }
+        return lines.isEmpty ? "" : L.p("webResults", ["results": lines.joined(separator: "\n")])
+    }
+
+    static func chat(system: String, user: String, search: String?) async throws -> String {
+        let model = Prefs.ollamaModel
+        guard !model.isEmpty else { throw AppError(L.p("noModel")) }
+        var web = ""
+        if let q = search { web = await webSearch(q) }
+        let json = try await request("/api/chat", body: [
+            "model": model,
+            "stream": false,
+            "messages": [
+                ["role": "system", "content": system + L.p("noWeb")],
+                ["role": "user", "content": user + web],
+            ],
+        ])
+        return ((json["message"] as? [String: Any])?["content"] as? String) ?? ""
     }
 }

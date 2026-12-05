@@ -223,6 +223,11 @@ function buildMenu() {
     ] },
     { role: 'windowMenu', label: 'Finestra' },
   ];
+  if (settings.getSettings().lang === 'en') {
+    const EN = require('../renderer/i18n-en.json').strings;
+    const walk = (items) => items.forEach((i) => { if (i.label && EN[i.label]) i.label = EN[i.label]; if (Array.isArray(i.submenu)) walk(i.submenu); });
+    walk(template);
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
@@ -234,20 +239,25 @@ ipcMain.handle('open-external', (_e, url) => { if (/^https?:\/\//.test(url)) she
 ipcMain.handle('recent', () => settings.getRecent());
 ipcMain.handle('has-api-key', () => Boolean(settings.getApiKey()));
 ipcMain.handle('set-api-key', (_e, key) => { settings.setApiKey((key || '').trim()); return true; });
-ipcMain.handle('ai-explain', async (_e, { context, question }) => {
-  const key = settings.getApiKey();
-  if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni per usare l\'AI.' };
-  try { return { text: await ai.explain(key, context, question) }; } catch (err) { return { error: ai.friendlyError(err) }; }
+const aiCall = async (fn) => {
+  const cfg = settings.aiConfig();
+  try { return { text: await fn(cfg) }; } catch (err) { return { error: ai.friendlyError(err, cfg.lang) }; }
+};
+ipcMain.handle('ai-explain', (_e, { context, question }) => aiCall((cfg) => ai.explain(cfg, context, question)));
+ipcMain.handle('ai-find', (_e, query) => aiCall((cfg) => ai.findScores(cfg, query)));
+ipcMain.handle('ai-similar', (_e, context) => aiCall((cfg) => ai.similarSongs(cfg, context)));
+ipcMain.handle('get-settings', () => settings.getSettings());
+ipcMain.handle('set-settings', (_e, o) => {
+  const before = settings.getSettings().lang;
+  try { settings.setSettings(o || {}); } catch (err) { return { error: err.message }; }
+  if (settings.getSettings().lang !== before) buildMenu();
+  return { ok: true };
 });
-ipcMain.handle('ai-find', async (_e, query) => {
-  const key = settings.getApiKey();
-  if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni (finestra principale) per la ricerca con AI.' };
-  try { return { text: await ai.findScores(key, query) }; } catch (err) { return { error: ai.friendlyError(err) }; }
-});
-ipcMain.handle('ai-similar', async (_e, context) => {
-  const key = settings.getApiKey();
-  if (!key) return { error: 'Aggiungi la tua chiave API Claude in Impostazioni per usare l\'AI.' };
-  try { return { text: await ai.similarSongs(key, context) }; } catch (err) { return { error: ai.friendlyError(err) }; }
+ipcMain.handle('ollama-models', async (_e, url, key) => {
+  const cfg = settings.aiConfig();
+  if (url) cfg.ollamaURL = url;
+  if (key) cfg.ollamaKey = key;
+  try { return { models: await ai.ollamaModels(cfg) }; } catch (err) { return { error: ai.friendlyError(err, cfg.lang) }; }
 });
 const PRACTICE = () => path.join(app.getPath('userData'), 'practice.json');
 function practiceLog() { try { return JSON.parse(fs.readFileSync(PRACTICE(), 'utf8')); } catch { return []; } }

@@ -23,20 +23,38 @@ enum Bridge {
         case "hasApiKey": return !(Keychain.get() ?? "").isEmpty
         case "setApiKey": Keychain.set(s(0).trimmingCharacters(in: .whitespacesAndNewlines)); return true
         case "aiExplain", "aiFind", "aiSimilar":
-            guard let key = Keychain.get(), !key.isEmpty else {
-                return ["error": "Aggiungi la tua chiave API Claude in Impostazioni (⌘,) per usare l'AI."]
-            }
             do {
                 let text: String
                 switch cmd {
-                case "aiExplain": text = try await ClaudeAPI.explain(key: key, context: s(0), question: s(1))
-                case "aiFind": text = try await ClaudeAPI.findScores(key: key, query: s(0))
-                default: text = try await ClaudeAPI.similarSongs(key: key, context: s(0))
+                case "aiExplain": text = try await AI.explain(context: s(0), question: s(1))
+                case "aiFind": text = try await AI.findScores(query: s(0))
+                default: text = try await AI.similarSongs(context: s(0))
                 }
                 return ["text": text]
             } catch {
                 return ["error": error.localizedDescription]
             }
+        case "getSettings":
+            return ["lang": Prefs.lang, "provider": Prefs.provider, "ollamaURL": Prefs.ollamaURL, "ollamaModel": Prefs.ollamaModel,
+                    "hasApiKey": !(Keychain.get() ?? "").isEmpty, "hasOllamaKey": !(Keychain.get(Keychain.ollama) ?? "").isEmpty,
+                    "iCloud": store.iCloudOn, "iCloudAvailable": Store.iCloudAvailable, "iCloudPath": store.iCloudDir.path]
+        case "setSettings":
+            let o = args.first as? [String: Any] ?? [:]
+            if let v = o["provider"] as? String { Prefs.provider = v }
+            if let v = o["ollamaURL"] as? String { Prefs.ollamaURL = v.trimmingCharacters(in: .whitespaces) }
+            if let v = o["ollamaModel"] as? String { Prefs.ollamaModel = v.trimmingCharacters(in: .whitespaces) }
+            if let v = o["apiKey"] as? String { Keychain.set(v.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            if let v = o["ollamaKey"] as? String { Keychain.set(v.trimmingCharacters(in: .whitespacesAndNewlines), account: Keychain.ollama) }
+            if let v = o["iCloud"] as? Bool, v != store.iCloudOn {
+                do { try store.setICloud(v) } catch { return ["error": error.localizedDescription] }
+            }
+            if let v = o["lang"] as? String, v != Prefs.lang {
+                Prefs.lang = v
+                MenuBuilder.install()
+            }
+            return ["ok": true]
+        case "ollamaModels":
+            do { return ["models": try await Ollama.models(url: s(0), key: s(1))] } catch { return ["error": error.localizedDescription] }
         case "print": model.printScore(); return nil
         case "lib": return store.snapshot()
         case "libAddFolder":
@@ -44,7 +62,7 @@ enum Bridge {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.prompt = "Aggiungi"
-            panel.message = "Scegli una cartella: tutti gli spartiti al suo interno entrano in libreria."
+            panel.message = L.t("Scegli una cartella: tutti gli spartiti al suo interno entrano in libreria.")
             guard panel.runModal() == .OK, let dir = panel.url else { return 0 }
             return store.scanFolder(dir)
         case "libMeta":

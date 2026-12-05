@@ -4,7 +4,7 @@
 (() => {
   window.TM_NATIVE = true;
   const call = (cmd, ...args) => window.webkit.messageHandlers.tm.postMessage({ cmd, args });
-  const listeners = { file: [], menu: [] };
+  const listeners = { file: [], menu: [], library: [] };
   // A file opened at launch (Finder double-click) can arrive before app.js has
   // registered its listeners: keep it and deliver it once they are in place.
   const pendingFiles = [];
@@ -17,7 +17,7 @@
     async fileOpened(info) {
       try {
         const res = await fetch(info.url);
-        if (!res.ok) throw new Error(`Impossibile leggere il file (${res.status})`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const bytes = new Uint8Array(await res.arrayBuffer());
         const a = window.TMCore.analyse(info.name, bytes);
         const payload = { ...a, name: info.name, path: info.path, favorite: Boolean(info.favorite) };
@@ -29,6 +29,7 @@
       }
     },
     menu(cmd) { listeners.menu.forEach((cb) => cb(cmd)); },
+    libraryChanged() { listeners.library.forEach((cb) => cb()); },
   };
 
   window.tabmaster = {
@@ -43,6 +44,10 @@
     aiExplain: (context, question) => call('aiExplain', context, question || ''),
     aiFind: (q) => call('aiFind', q),
     aiSimilar: (context) => call('aiSimilar', context),
+    getSettings: () => call('getSettings'),
+    setSettings: (o) => call('setSettings', o),
+    ollamaModels: (url, key) => call('ollamaModels', url || '', key || ''),
+    onLibraryChanged: (cb) => listeners.library.push(cb),
     print: () => call('print'),
     lib: () => call('lib'),
     libAddFolder: () => call('libAddFolder'),

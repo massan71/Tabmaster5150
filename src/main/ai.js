@@ -1,34 +1,23 @@
 'use strict';
-// Optional AI explanations through the Claude API (needs the user's API key).
+// Optional AI explanations: Claude API (user's key, with web search) or Ollama
+// (local server or Ollama Cloud, with Ollama web search when a key is set).
 const Anthropic = require('@anthropic-ai/sdk');
+const PROMPTS = require('../shared/prompts.json');
 
 const MODEL = 'claude-opus-5-5';
 
-const SYSTEM_EXPLAIN = `Sei un insegnante di chitarra e teoria musicale. Rispondi in italiano, in modo chiaro e pratico.
-Quando nomini note, accordi o tonalità usa SEMPRE entrambe le notazioni: italiana e inglese, ad esempio "La minore (A minor, Am)", "Do-Mi-Sol (C-E-G)".
-Ti viene passata un'analisi automatica del frammento (note, accordo riconosciuto, tonalità stimata): verificala, correggila se serve, e spiega:
-- cos'è (accordo, arpeggio, scala, riff, ecc.), in che tonalità e con quale funzione armonica;
-- come si suona sulla chitarra se utile (diteggiatura, posizione);
-- un consiglio di studio.
-Puoi usare la ricerca web per informazioni sul brano o sull'autore, citando la fonte. Sii conciso: massimo circa 250 parole.`;
+const fill = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+const P = (lang) => PROMPTS[lang === 'en' ? 'en' : 'it'];
 
-const SYSTEM_FIND = `Aiuti un chitarrista a trovare online spartiti, tablature o file (Guitar Pro, MusicXML, MIDI, PDF) di un brano.
-Usa la ricerca web. Rispondi in italiano con un elenco di al massimo 8 risultati, ciascuno su una riga nel formato:
-- [Titolo della pagina](URL) — sito, formato (es. Guitar Pro, PDF, tab testo), gratuito o a pagamento se si capisce.
-Preferisci fonti legali e ufficiali (Songsterr, Ultimate Guitar, MuseScore, IMSLP per musica di pubblico dominio, siti degli editori). Non inventare URL: usa solo quelli trovati.`;
-
-const SYSTEM_SIMILAR = `Sei un insegnante di chitarra. Dal brano aperto (titolo, artista, tonalità, tecniche e accordi che ti vengono passati) deduci genere, stile e livello di difficoltà.
-Usa la ricerca web per confermare genere e stile se il brano è noto.
-Rispondi in italiano: una riga con genere e stile stimati, poi un elenco di 8 brani simili da studiare alla chitarra, ciascuno nel formato:
-- **Titolo** – Artista: perché è simile (stile, tecnica, difficoltà) · [tab su Songsterr](https://www.songsterr.com/?pattern=Titolo%20Artista)
-Per il link usa sempre l'URL di ricerca di Songsterr con titolo e artista codificati, non inventare altri URL.`;
+class AIError extends Error {}
 
 function textOf(content) {
   return content.filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
 
-async function ask(apiKey, system, userText) {
-  const client = new Anthropic(apiKey ? { apiKey } : {});
+// ------------------------------------------------------------ Claude
+async function askClaude(cfg, system, userText) {
+  const client = new Anthropic({ apiKey: cfg.apiKey });
   const messages = [{ role: 'user', content: userText }];
   const params = {
     model: MODEL,
@@ -42,7 +31,7 @@ async function ask(apiKey, system, userText) {
   let out = '';
   for (let i = 0; i < 4; i++) {
     const res = await client.beta.messages.create({ ...params, messages });
-    if (res.stop_reason === 'refusal') return out + '\n\n(La richiesta non è stata elaborata dal modello.)';
+    if (res.stop_reason === 'refusal') return `${out}\n\n${P(cfg.lang).refused}`;
     out = textOf(res.content);
     if (res.stop_reason !== 'pause_turn') return out;
     messages.push({ role: 'assistant', content: res.content });
@@ -50,26 +39,104 @@ async function ask(apiKey, system, userText) {
   return out;
 }
 
-async function explain(apiKey, context, question) {
-  const text = `Analisi automatica del frammento selezionato:\n${context}\n\n` +
-    (question ? `Domanda dell'utente: ${question}` : 'Spiegami questo frammento.');
-  return ask(apiKey, SYSTEM_EXPLAIN, text);
+// ------------------------------------------------------------ Ollama
+const OLLAMA_CLOUD = 'https://ollama.com';
+const baseURL = (u) => (u || 'http://localhost:11434').replace(/\/+$/, '');
+const authHeaders = (key) => (key ? { Authorization: `Bearer ${key}` } : {});
+
+async function ollamaFetch(cfg, path, body, method = 'POST') {
+  const url = baseURL(cfg.ollamaURL);
+  let res;
+  try {
+    res = await fetch(url + path, {
+      method,
+      headers: { 'content-type': 'application/json', ...authHeaders(cfg.ollamaKey) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(600000),
+    });
+  } catch {
+    throw new AIError(fill(P(cfg.lang).ollamaOffline, { url }));
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = json.error || res.statusText;
+    if (res.status === 401 || res.status === 403) throw new AIError(P(cfg.lang).badKey);
+    if (res.status === 404 && /model/i.test(msg)) throw new AIError(fill(P(cfg.lang).ollamaModelMissing, { model: cfg.ollamaModel }));
+    if (res.status === 429) throw new AIError(P(cfg.lang).rateLimit);
+    throw new AIError(fill(P(cfg.lang).serviceError, { status: res.status, message: msg }));
+  }
+  return json;
 }
 
-async function findScores(apiKey, query) {
-  return ask(apiKey, SYSTEM_FIND, `Trova spartiti o tablature per: ${query}`);
+/** Ollama web search (needs an ollama.com API key). Returns '' when unavailable. */
+async function ollamaWebSearch(cfg, query) {
+  if (!cfg.ollamaKey || !query) return '';
+  try {
+    const res = await fetch(`${OLLAMA_CLOUD}/api/web_search`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...authHeaders(cfg.ollamaKey) },
+      body: JSON.stringify({ query, max_results: 6 }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) return '';
+    const json = await res.json();
+    const lines = (json.results || []).map((r) => `- ${r.title || ''} (${r.url}): ${String(r.content || '').replace(/\s+/g, ' ').slice(0, 600)}`);
+    return lines.length ? fill(P(cfg.lang).webResults, { results: lines.join('\n') }) : '';
+  } catch {
+    return '';
+  }
 }
 
-async function similarSongs(apiKey, context) {
-  return ask(apiKey, SYSTEM_SIMILAR, `Brano aperto:\n${context}\n\nSuggeriscimi brani simili.`);
+async function askOllama(cfg, system, userText, searchQuery) {
+  if (!cfg.ollamaModel) throw new AIError(P(cfg.lang).noModel);
+  const web = await ollamaWebSearch(cfg, searchQuery);
+  const json = await ollamaFetch(cfg, '/api/chat', {
+    model: cfg.ollamaModel,
+    stream: false,
+    messages: [
+      { role: 'system', content: system + P(cfg.lang).noWeb },
+      { role: 'user', content: userText + web },
+    ],
+  });
+  return (json.message && json.message.content) || '';
 }
 
-function friendlyError(err) {
-  if (err instanceof Anthropic.AuthenticationError) return 'Chiave API non valida. Controllala in Impostazioni.';
-  if (err instanceof Anthropic.RateLimitError) return 'Troppe richieste: riprova tra poco.';
-  if (err instanceof Anthropic.APIConnectionError) return 'Impossibile collegarsi al servizio AI. Controlla la connessione internet.';
-  if (err instanceof Anthropic.APIError) return `Errore del servizio AI (${err.status}): ${err.message}`;
+async function ollamaModels(cfg) {
+  const json = await ollamaFetch(cfg, '/api/tags', null, 'GET');
+  return (json.models || []).map((m) => m.name || m.model).filter(Boolean).sort();
+}
+
+// ------------------------------------------------------------ public
+function ask(cfg, kind, userText, searchQuery) {
+  const system = P(cfg.lang)[kind];
+  if (cfg.provider === 'ollama') return askOllama(cfg, system, userText, searchQuery);
+  if (!cfg.apiKey) throw new AIError(P(cfg.lang).noKey);
+  return askClaude(cfg, system, userText);
+}
+
+async function explain(cfg, context, question) {
+  const p = P(cfg.lang);
+  const text = fill(p.explainUser, { context }) + (question ? fill(p.explainQuestion, { question }) : p.explainDefault);
+  const title = /^(?:Titolo|Title): (.+)$/m.exec(context);
+  return ask(cfg, 'explain', text, title ? `${title[1]} guitar chords key` : '');
+}
+async function findScores(cfg, query) {
+  return ask(cfg, 'find', fill(P(cfg.lang).findUser, { query }), `${query} guitar pro tab sheet music`);
+}
+async function similarSongs(cfg, context) {
+  const title = /^(?:Titolo|Title): (.+)$/m.exec(context), artist = /^(?:Artista|Artist): (.+)$/m.exec(context);
+  const q = [title && title[1], artist && artist[1]].filter(Boolean).join(' ');
+  return ask(cfg, 'similar', fill(P(cfg.lang).similarUser, { context }), q ? `${q} genre style similar songs` : '');
+}
+
+function friendlyError(err, lang) {
+  const p = P(lang);
+  if (err instanceof AIError) return err.message;
+  if (err instanceof Anthropic.AuthenticationError) return p.badKey;
+  if (err instanceof Anthropic.RateLimitError) return p.rateLimit;
+  if (err instanceof Anthropic.APIConnectionError) return p.offline;
+  if (err instanceof Anthropic.APIError) return fill(p.serviceError, { status: err.status, message: err.message });
   return String(err && err.message ? err.message : err);
 }
 
-module.exports = { explain, findScores, similarSongs, friendlyError };
+module.exports = { explain, findScores, similarSongs, ollamaModels, friendlyError };

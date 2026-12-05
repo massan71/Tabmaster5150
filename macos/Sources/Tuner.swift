@@ -21,7 +21,7 @@ final class TunerEngine: ObservableObject {
     @Published var midi: Int?
     @Published var cents = 0
     @Published var frequency: Double = 0
-    @Published var status = "Suona una corda"
+    @Published var status = L.t("Suona una corda")
     @Published var a4: Double = UserDefaults.standard.double(forKey: "a4") == 0 ? 440 : UserDefaults.standard.double(forKey: "a4") {
         didSet { UserDefaults.standard.set(a4, forKey: "a4") }
     }
@@ -42,13 +42,13 @@ final class TunerEngine: ObservableObject {
     }
 
     private func denied() {
-        status = "Microfono non consentito: abilitalo in Impostazioni di Sistema → Privacy e sicurezza → Microfono."
+        status = L.t("Microfono non consentito: abilitalo in Impostazioni di Sistema → Privacy e sicurezza → Microfono.")
     }
 
     private func startEngine() {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0 else { status = "Nessun microfono disponibile."; return }
+        guard format.sampleRate > 0 else { status = L.t("Nessun microfono disponibile."); return }
         let rate = format.sampleRate
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             guard let self, let ch = buffer.floatChannelData?[0] else { return }
@@ -63,7 +63,7 @@ final class TunerEngine: ObservableObject {
         do {
             try engine.start()
         } catch {
-            status = "Impossibile avviare il microfono: \(error.localizedDescription)"
+            status = L.t("Impossibile avviare il microfono") + ": \(error.localizedDescription)"
         }
     }
 
@@ -82,7 +82,7 @@ final class TunerEngine: ObservableObject {
         midi = r
         cents = Int(((m - Double(r)) * 100).rounded())
         frequency = freq
-        status = abs(cents) <= 3 ? "✓ intonata" : cents > 0 ? "+\(cents) cent (crescente, allenta)" : "\(cents) cent (calante, tira)"
+        status = abs(cents) <= 3 ? L.t("✓ intonata") : cents > 0 ? "+\(cents) cent (\(L.t("crescente, allenta")))" : "\(cents) cent (\(L.t("calante, tira")))"
     }
 
     static func detectPitch(_ input: [Float], sampleRate: Double) -> Double {
@@ -150,7 +150,7 @@ struct TunerView: View {
                 }
             }
             HStack {
-                Text("La (A4) =")
+                Text(L.t("La (A4) ="))
                 TextField("440", value: $engine.a4, format: .number).frame(width: 60)
                 Text("Hz")
             }

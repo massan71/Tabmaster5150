@@ -5,8 +5,10 @@ import { fretboardSVG, TUNINGS } from './fretboard.js';
 import { transposeSymbol, suggestCapo, scoreChords, barChords, retabStaff } from './tools.js';
 import { backingTrackTex, earTraining, fretQuiz, diaryHTML } from './practice.js';
 import { Tuner } from './tuner.js';
+import { t, lang, setLang, startTranslator } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+startTranslator();
 const tm = window.tabmaster;
 
 // ------------------------------------------------------------ state
@@ -15,7 +17,7 @@ let current = null;      // payload of the open file
 let score = null;
 let songKey = null;      // best detected key of the song
 let selection = null;    // {notes:[...], beats:[...], label}
-let notation = localStorage.getItem('notation') || 'both';
+let notation = localStorage.getItem('notation') || (lang === 'en' ? 'en' : 'both');
 let transpose = 0, capo = 0, tuningKey = 'orig';
 let lefty = localStorage.getItem('lefty') === '1';
 let lastBeat = null, abStart = null;
@@ -46,8 +48,9 @@ function notice(text) {
 function message(html) { $('message-view').innerHTML = html; showView('message-view'); }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function fmt(it, en) {
-  if (notation === 'it') return it;
-  if (notation === 'en') return en;
+  // own element, so the labels around it stay separate text (translation)
+  if (notation === 'it') return `<span>${it}</span>`;
+  if (notation === 'en') return `<span>${en}</span>`;
   return it === en ? it : `${it} <span class="muted">(${en})</span>`;
 }
 function fmtList(its, ens) {
@@ -329,7 +332,7 @@ function renderExplain() {
     html += `Nota singola: <span class="big">${fmt(c.it, theory.prettyEN(c.en))}</span>`;
     if (songKey) {
       const rel = (c.root - songKey.keys[0].tonic + 12) % 12;
-      html += `<br><span class="muted">${['tonica', '2ª minore', '2ª', '3ª minore', '3ª maggiore', '4ª', '4ª aumentata', '5ª', '6ª minore', '6ª', '7ª minore', '7ª maggiore'][rel]} della tonalità</span>`;
+      html += `<br><span class="muted">${t(['tonica', '2ª minore', '2ª', '3ª minore', '3ª maggiore', '4ª', '4ª aumentata', '5ª', '6ª minore', '6ª', '7ª minore', '7ª maggiore'][rel] + ' della tonalità')}</span>`;
     }
   } else if (c) {
     html += `${a.arpeggio ? 'Arpeggio dell\'accordo' : 'Accordo'}: <span class="big">${fmt(c.symbolIT, c.symbolEN)}</span><br>
@@ -451,15 +454,66 @@ $('notation').onchange = () => {
 
 // ------------------------------------------------------------ settings
 async function openSettings() {
+  const st = await tm.getSettings();
+  $('settings-error').textContent = '';
+  $('set-lang').value = st.lang || lang;
+  for (const r of document.querySelectorAll('input[name="provider"]')) r.checked = r.value === (st.provider || 'claude');
   $('api-key').value = '';
-  $('key-status').textContent = (await tm.hasApiKey()) ? 'Una chiave è già salvata.' : 'Nessuna chiave salvata.';
+  $('key-status').textContent = st.hasApiKey ? t('Una chiave è già salvata.') : t('Nessuna chiave salvata.');
+  $('ollama-url').value = st.ollamaURL || 'http://localhost:11434';
+  $('ollama-model').value = st.ollamaModel || '';
+  $('ollama-key').value = '';
+  $('ollama-key-status').textContent = st.hasOllamaKey ? t('Una chiave è già salvata.') : '';
+  $('ollama-status').textContent = '';
+  $('set-icloud-box').classList.toggle('hidden', !window.TM_NATIVE);
+  $('set-icloud').checked = Boolean(st.iCloud);
+  $('set-icloud').disabled = !st.iCloudAvailable && !st.iCloud;
+  if (window.TM_NATIVE && !st.iCloudAvailable) $('icloud-status').textContent = t('iCloud Drive non è attivo su questo Mac: attivalo in Impostazioni di Sistema → [il tuo nome] → iCloud.');
+  providerUI();
   $('settings').showModal();
 }
+function providerUI() {
+  const p = document.querySelector('input[name="provider"]:checked');
+  const ollama = p && p.value === 'ollama';
+  $('set-claude').classList.toggle('hidden', ollama);
+  $('set-ollama').classList.toggle('hidden', !ollama);
+}
+document.querySelectorAll('input[name="provider"]').forEach((r) => (r.onchange = providerUI));
+$('btn-ollama-models').onclick = async () => {
+  $('ollama-status').textContent = t('Carico i modelli…');
+  const res = await tm.ollamaModels($('ollama-url').value.trim(), $('ollama-key').value.trim());
+  if (res.error) { $('ollama-status').textContent = res.error; return; }
+  $('ollama-models').innerHTML = res.models.map((m) => `<option value="${esc(m)}">`).join('');
+  if (!$('ollama-model').value && res.models.length) $('ollama-model').value = res.models[0];
+  $('ollama-status').textContent = res.models.length ? t('Modelli disponibili: {list}', { list: res.models.join(', ') }) : t('Nessun modello installato: esegui ollama pull <modello>.');
+};
+$('btn-clear-key').onclick = async () => {
+  await tm.setSettings({ apiKey: '', ollamaKey: '' });
+  $('key-status').textContent = t('Nessuna chiave salvata.');
+  $('ollama-key-status').textContent = '';
+};
 $('btn-settings').onclick = openSettings;
 $('settings').addEventListener('close', async () => {
-  const v = $('settings').returnValue;
-  if (v === 'save' && $('api-key').value.trim()) await tm.setApiKey($('api-key').value.trim());
-  if (v === 'clear') await tm.setApiKey('');
+  if ($('settings').returnValue !== 'save') return;
+  const p = document.querySelector('input[name="provider"]:checked');
+  const o = {
+    provider: p ? p.value : 'claude',
+    ollamaURL: $('ollama-url').value.trim(),
+    ollamaModel: $('ollama-model').value.trim(),
+    lang: $('set-lang').value,
+  };
+  if ($('api-key').value.trim()) o.apiKey = $('api-key').value.trim();
+  if ($('ollama-key').value.trim()) o.ollamaKey = $('ollama-key').value.trim();
+  if (window.TM_NATIVE) o.iCloud = $('set-icloud').checked;
+  const res = await tm.setSettings(o);
+  if (res && res.error) { notice(res.error); return; }
+  if (o.iCloud !== undefined) renderLibrary();
+  if (o.lang !== lang) {
+    setLang(o.lang);
+    localStorage.removeItem('notation');
+    if (current && current.path) sessionStorage.setItem('reopen', current.path);
+    location.reload();
+  }
 });
 
 // external links anywhere in the UI
@@ -518,14 +572,20 @@ window.__tm = { applyTransform: () => applyTransform(), setCapo: (c) => { $('cap
 
 // ------------------------------------------------------------ start
 (async () => {
+  // The app's saved language wins over the web view's default.
+  const st = tm.getSettings ? await tm.getSettings() : null;
+  if (st && st.lang && st.lang !== lang) { setLang(st.lang); location.reload(); return; }
   const recent = await tm.recent();
   if (recent.length) {
-    $('recent').innerHTML = '<b>Recenti</b>' + recent.map((p) => `<a href="#" data-path="${esc(p)}">${esc(p.split('/').pop())}</a>`).join('');
+    $('recent').innerHTML = `<b>${t('Recenti')}</b>` + recent.map((p) => `<a href="#" data-path="${esc(p)}">${esc(p.split('/').pop())}</a>`).join('');
     $('recent').onclick = (e) => { const a = e.target.closest('a[data-path]'); if (a) { e.preventDefault(); tm.openPath(a.dataset.path); } };
   }
   if (!fileOpened) showView('welcome');
-  Object.entries(TUNINGS).forEach(([k, t]) => $('tuning-select').add(new Option(t.it, k)));
+  Object.entries(TUNINGS).forEach(([k, tu]) => $('tuning-select').add(new Option(lang === 'en' ? tu.en : tu.it, k)));
   if (localStorage.getItem('libraryOpen') === '1') toggleLibrary(true);
+  const reopen = sessionStorage.getItem('reopen');
+  if (reopen && !fileOpened) { sessionStorage.removeItem('reopen'); tm.openPath(reopen); }
+  if (tm.onLibraryChanged) tm.onLibraryChanged(() => renderLibrary());
 })();
 
 // ------------------------------------------------------------ fretboard in explain

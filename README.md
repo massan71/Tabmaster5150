@@ -23,7 +23,11 @@ Lettore di tablature e spartiti per chitarra: app nativa per macOS 14 Sonoma o s
 - **Mixer** (🎛, ⌥⌘M): per ogni strumento muto (M), solo (S) e volume, per esempio per suonare sopra al brano togliendo la chitarra.
 - Scelta traccia, vista spartito/tab, impaginazione a pagina o orizzontale, zoom, stampa.
 - **Spiega** (⌘E): clicca una nota o trascina sulle battute. Mostra accordo, rivolto, formula, scala compatibile, tonalità del brano e funzione armonica (I, IV, V…) in **notazione italiana e inglese** (Do = C). Funziona offline.
-- **Chiedi all'AI**: spiegazione più ricca con Claude (`claude-opus-5-5`, con ricerca web). Serve una chiave API Claude da inserire in Impostazioni (⌘,), salvata cifrata nel Portachiavi.
+- **Chiedi all'AI**: spiegazione più ricca, a scelta in Impostazioni (⌘,):
+  - **Claude** (`claude-opus-5-5`, con ricerca web): serve una chiave API Claude, salvata nel Portachiavi.
+  - **Ollama**: un modello sul tuo Mac (`http://localhost:11434`, es. `ollama pull gpt-oss:20b`) oppure Ollama Cloud (`https://ollama.com` con chiave API). Con la chiave di ollama.com le risposte usano anche la ricerca web di Ollama.
+- **Lingua**: interfaccia, menu e risposte dell'AI in italiano o inglese (Impostazioni › Lingua).
+- **iCloud** (Impostazioni): libreria, preferiti, scalette e diario salvati in iCloud Drive › TabMaster5150, con backup automatico e la stessa libreria su tutti i tuoi Mac. I file aperti vengono copiati nella cartella Brani lì dentro. Le chiavi API restano solo nel Portachiavi di ogni Mac.
 - **Manico**: nel pannello Spiega l'accordo o la scala selezionati compaiono sul manico (arancio = come è suonato, rosso = fondamentale). Opzione **Mancino**.
 - **Trasponi / Capotasto / Accordatura**: trasposizione a semitoni, capotasto 1°–9°, accordature Drop D, Mi♭, Re, Drop C, Drop D♭, Open G, Open D, DADGAD. Le tab vengono riditeggiate mantenendo il suono. Il pannello Spiega suggerisce il capotasto che permette di usare forme aperte.
 - **Loop A-B**: clicca una nota e premi A, poi clicca un'altra nota e premi B.
