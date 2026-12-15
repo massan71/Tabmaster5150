@@ -18,12 +18,12 @@ VERSION=$(node -p "require('$ROOT/package.json').version")
 BUILD=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)
 
 cd "$ROOT"
-[[ -d node_modules ]] || npm ci
+[[ -f node_modules/generaluser/GeneralUser.sf2 ]] || npm ci
 
 echo "==> Web UI"
 rm -rf "$OUT"
 WEB="$APP/Contents/Resources/web"
-mkdir -p "$WEB/vendor/alphatab/soundfont"
+mkdir -p "$WEB/vendor/alphatab"
 for f in index.html app.js style.css theory.js chordpro.js fretboard.js tools.js tuner.js practice.js i18n.js i18n-en.json native-bridge.js icon.png; do
   [[ -f "src/renderer/$f" ]] && cp "src/renderer/$f" "$WEB/"
 done
@@ -32,7 +32,10 @@ npx esbuild src/shared/web-entry.js --bundle --format=iife --platform=browser --
 AT=node_modules/@coderline/alphatab/dist
 cp "$AT/alphaTab.mjs" "$AT/alphaTab.core.mjs" "$AT/alphaTab.worker.mjs" "$AT/alphaTab.worklet.mjs" "$WEB/vendor/alphatab/"
 cp -R "$AT/font" "$WEB/vendor/alphatab/"
-cp "$AT/soundfont/sonivox.sf2" "$AT/soundfont/LICENSE" "$WEB/vendor/alphatab/soundfont/"
+# Realistic instruments: GeneralUser GS soundfont (replaces the tiny Sonivox bank)
+mkdir -p "$WEB/vendor/soundfont"
+cp node_modules/generaluser/GeneralUser.sf2 "$WEB/vendor/soundfont/"
+cp node_modules/generaluser/LICENSE.txt "$WEB/vendor/soundfont/LICENSE-GeneralUser.txt"
 # Load the bridge before the app
 perl -0pi -e 's#<script type="module" src="app.js"></script>#<script src="vendor/tm-core.js"></script>\n<script src="native-bridge.js"></script>\n<script type="module" src="app.js"></script>#' "$WEB/index.html"
 

@@ -10,6 +10,7 @@ const library = require('./library');
 const ROOT = path.join(__dirname, '..', '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
 const ALPHATAB = path.join(ROOT, 'node_modules', '@coderline', 'alphatab', 'dist');
+const SOUNDFONT = path.join(ROOT, 'node_modules', 'generaluser');
 const ORIGIN = 'app://tabmaster';
 
 const MIME = {
@@ -41,6 +42,7 @@ function registerProtocol() {
     let mime = null;
     const p = decodeURIComponent(url.pathname);
     if (p.startsWith('/vendor/alphatab/')) file = safeJoin(ALPHATAB, p.slice('/vendor/alphatab/'.length));
+    else if (p.startsWith('/vendor/soundfont/')) file = safeJoin(SOUNDFONT, p.slice('/vendor/soundfont/'.length));
     else if (p.startsWith('/doc/')) {
       const d = docs.get(p.slice(5));
       if (d) { file = d.path; mime = d.mime; }

@@ -92,4 +92,4 @@ TabMaster5150 è software libero con licenza [GNU GPL v3](LICENSE).
 
 ## Licenze di terze parti
 
-alphaTab (MPL-2.0), font Bravura (SIL OFL), soundfont Sonivox (Apache-2.0), @tonejs/midi (MIT), Anthropic SDK (MIT).
+alphaTab (MPL-2.0), font Bravura (SIL OFL), soundfont GeneralUser GS di S. Christian Collins (licenza libera, vedi LICENSE-GeneralUser.txt), @tonejs/midi (MIT), Anthropic SDK (MIT).
