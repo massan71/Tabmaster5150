@@ -44,31 +44,73 @@ export function backingTrackTex({ title, chords, tempo = 100, style = 'rock' }) 
     `\\track "Tastiera" \\staff {score} \\instrument 4\n${keys.join(' |\n')}\n`;
 }
 
-// ------------------------------------------------------------ tiny synth for ear training
-let ctx = null;
-function audio() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; }
-function tone(midi, start, dur, gain = 0.18) {
+// ------------------------------------------------------------ plucked-string synth for ear training
+// Extended Karplus-Strong: a noise burst (softened, with pick-position comb) circulating in a
+// tuned delay line. Sounds like a real guitar string, and the allpass keeps it exactly in tune.
+export function pluckSamples(sampleRate, freq, dur = 2, { pick = 0.13, bright = 0.5 } = {}) {
+  const out = new Float32Array(Math.round(sampleRate * dur));
+  const loop = sampleRate / freq - 0.5;            // the averaging filter adds half a sample
+  const N = Math.max(2, Math.floor(loop - 0.1));
+  const frac = loop - N;
+  const C = (1 - frac) / (1 + frac);              // first-order allpass for the fractional delay
+  const t60 = Math.min(5, Math.max(0.9, 4 * Math.sqrt(110 / freq)));
+  const rho = Math.pow(10, -3 / (t60 * freq));
+  const buf = new Float32Array(N);
+  let lp = 0;
+  for (let i = 0; i < N; i++) { lp += bright * ((Math.random() * 2 - 1) - lp); buf[i] = lp; }
+  const k = Math.max(1, Math.round(pick * N));
+  for (let i = N - 1; i >= k; i--) buf[i] -= buf[i - k];
+  let mean = 0; for (const v of buf) mean += v; mean /= N;
+  let peak = 0; for (let i = 0; i < N; i++) { buf[i] -= mean; peak = Math.max(peak, Math.abs(buf[i])); }
+  for (let i = 0; i < N; i++) buf[i] /= peak || 1;
+  let idx = 0, prev = 0, apIn = 0, apOut = 0;
+  for (let n = 0; n < out.length; n++) {
+    const y = buf[idx];
+    out[n] = y;
+    const avg = rho * 0.5 * (y + prev);
+    prev = y;
+    apOut = C * avg + apIn - C * apOut;
+    apIn = avg;
+    buf[idx] = apOut;
+    idx = idx + 1 === N ? 0 : idx + 1;
+  }
+  return out;
+}
+
+let ctx = null, body = null;
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // A little guitar body: low resonances, top end rolled off like a real pickup/top.
+    const lo = ctx.createBiquadFilter(); lo.type = 'peaking'; lo.frequency.value = 110; lo.Q.value = 1.2; lo.gain.value = 5;
+    const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 230; mid.Q.value = 1.5; mid.gain.value = 3;
+    const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 5200; top.Q.value = 0.5;
+    lo.connect(mid); mid.connect(top); top.connect(ctx.destination);
+    body = lo;
+  }
+  return ctx;
+}
+function tone(midi, start, dur, gain = 0.32) {
   const a = audio();
   const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const len = dur + 0.4;
+  const b = a.createBuffer(1, Math.round(a.sampleRate * len), a.sampleRate);
+  b.copyToChannel(pluckSamples(a.sampleRate, f, len), 0);
+  const src = a.createBufferSource();
+  src.buffer = b;
   const g = a.createGain();
-  g.gain.setValueAtTime(0, start);
-  g.gain.linearRampToValueAtTime(gain, start + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  g.connect(a.destination);
-  for (const [mult, amp] of [[1, 1], [2, 0.4], [3, 0.2]]) {
-    const o = a.createOscillator();
-    const og = a.createGain();
-    o.type = 'triangle';
-    o.frequency.value = f * mult;
-    og.gain.value = amp;
-    o.connect(og); og.connect(g);
-    o.start(start); o.stop(start + dur + 0.05);
-  }
+  g.gain.setValueAtTime(gain, start);
+  g.gain.setValueAtTime(gain, start + dur);
+  g.gain.exponentialRampToValueAtTime(0.0005, start + len);
+  src.connect(g); g.connect(body);
+  src.start(start); src.stop(start + len + 0.05);
 }
 export function playNotes(midis, { together = false, gap = 0.6 } = {}) {
   const a = audio();
+  if (a.state === 'suspended') a.resume();
   const t0 = a.currentTime + 0.05;
-  midis.forEach((m, i) => tone(m, together ? t0 : t0 + i * gap, together ? 1.6 : 1.1));
+  // "Together" is a quick downstroke strum, like a real guitar chord.
+  midis.forEach((m, i) => tone(m, together ? t0 + i * 0.025 : t0 + i * gap, together ? 2.2 : 1.4, together ? 0.22 : 0.32));
 }
 
 const INTERVALS = [

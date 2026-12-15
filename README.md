@@ -104,4 +104,4 @@ Layout:
 
 TabMaster5150 is free software under the [GNU General Public License v3.0](LICENSE).
 
-Third-party components: alphaTab (MPL-2.0), Bravura font (SIL OFL), Sonivox soundfont (Apache-2.0), @tonejs/midi (MIT), Anthropic SDK (MIT).
+Third-party components: alphaTab (MPL-2.0), Bravura font (SIL OFL), GeneralUser GS soundfont by S. Christian Collins (free licence, see LICENSE-GeneralUser.txt), @tonejs/midi (MIT), Anthropic SDK (MIT).

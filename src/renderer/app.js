@@ -66,7 +66,7 @@ function ensureApi() {
     display: { layoutMode: alphaTab.LayoutMode.Page, staveProfile: alphaTab.StaveProfile.Default, scale: 1 },
     player: {
       playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-      soundFont: '/vendor/alphatab/soundfont/sonivox.sf2',
+      soundFont: '/vendor/soundfont/GeneralUser.sf2',
       scrollElement: $('at-viewport'),
       enableUserInteraction: true,
       ...(window.TM_NATIVE ? { outputMode: alphaTab.PlayerOutputMode.WebAudioScriptProcessor } : {}),
